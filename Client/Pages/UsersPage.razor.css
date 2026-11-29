@@ -1,0 +1,161 @@
+
+.status-progress-img {
+    width: 24px;
+    height: 24px;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
+/* ===== PROGRESS BAR ===== */
+.progress-section {
+    background: #fff8ee;
+    border-bottom: 1px solid #f0ddb8;
+}
+
+.progress-bar-orange {
+    background-color: #f5a623 !important;
+    border-radius: 10px;
+}
+
+.progress-label {
+    font-size: 0.9rem;
+    color: #555;
+    min-width: 90px;
+    text-align: right;
+}
+
+.btn-continue {
+    background-color: #2E358F !important;
+    border-color: #2E358F !important;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.btn-continue:hover {
+    background-color: #252b75 !important;
+    border-color: #252b75 !important;
+}
+
+/* ===== MAIN LAYOUT ===== */
+.main-layout {
+    min-height: calc(100vh - 160px);
+    background: #f9f9f9;
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+    width: 250px;
+    min-width: 250px;
+    background: #fafafa;
+    border-left: 1px solid #e8e8e8;
+    padding-top: 20px !important;
+}
+
+.sidebar-title {
+    font-size: 0.95rem;
+    color: #333;
+    padding-right: 4px;
+}
+
+.sidebar-item {
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: #555;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    text-align: right;
+}
+
+.sidebar-item:hover {
+    background: #f0f0f0;
+    color: #222;
+}
+
+.sidebar-item.active {
+    background: white;
+    border-color: #ccc;
+    font-weight: 700;
+    color: #111;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+.stage-check {
+    color: #4caf50;
+    font-size: 0.9rem;
+}
+
+/* ===== CONTENT AREA ===== */
+.content-area {
+    background: #f9f9f9;
+}
+
+/* ===== UNIT CARD ===== */
+.unit-card {
+    background: #fff8f0;
+    border: 1px solid #f0dfc8;
+    border-radius: 14px;
+    transition: box-shadow 0.15s ease;
+}
+
+.unit-card:hover {
+    box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+}
+
+.unit-img {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+.unit-img-placeholder {
+    width: 68px;
+    height: 68px;
+    background: #e8d5f5;
+    font-size: 28px;
+    flex-shrink: 0;
+}
+
+/* Badge חובה */
+.badge-mandatory {
+    background-color: #f5a623;
+    color: white;
+    font-size: 0.78rem;
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-weight: 600;
+}
+
+.unit-time {
+    color: #888;
+    font-size: 0.82rem;
+}
+
+/* ===== STATUS ===== */
+.unit-status {
+    min-width: 110px;
+    flex-shrink: 0;
+}
+
+.status-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: block;
+    text-align: center;
+}
+
+.status-done {
+    color: #2e7d32;
+}
+
+.status-progress {
+    color: #e65100;
+}
+
+.status-not-started {
+    color: #757575;
+    font-weight: 400;
+}

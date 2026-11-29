@@ -1,0 +1,59 @@
+﻿@page "/"
+@inject IAuthenticationService auth
+
+<PageTitle>Kotar Rishon</PageTitle>
+
+<div style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f9f4ef;">
+    <div
+        style="background:white; border-radius:16px; padding:40px 48px; box-shadow:0 4px 24px rgba(0,0,0,0.1); width:100%; max-width:420px;"
+        dir="rtl">
+
+        <div style="text-align:center; margin-bottom:24px;">
+            <img src="Images/logo.png" alt="לוגו כותר ראשון" style="width:120px; height:120px; object-fit:contain; margin-bottom:16px;"/>
+        </div>
+
+        <AuthorizeView>
+            <Authorized>
+                @if (user != null)
+                {
+                    <h4 class="text-center fw-bold mb-2" style="color:#2E358F;">
+                        שלום, @user.FirstName @user.LastName</h4>
+                    <p class="text-center fw-semibold fs-5" style="margin-bottom:24px; color:#444;">האם אתם בטוחים
+                        שברצונכם להתנתק?</p>
+                    <div style="margin-bottom:16px;">
+                        <button class="btn btn-primary w-100 rounded-pill" @onclick="Logout">התנתקות</button>
+                    </div>
+                    @if (!user.Roles.Contains(Roles.User))
+                    {
+                        <div class="alert alert-warning text-center small py-2">עדיין לא אישרו אותך</div>
+                    }
+
+                    @if (!user.IsVerified)
+                    {
+                        <div class="alert alert-warning text-center small py-2">לא אישרת מייל</div>
+                    }
+                }
+            </Authorized>
+            <NotAuthorized>
+                <p class="text-center text-muted small" style="margin-bottom:24px;">התחבר כדי להמשיך לפורטל</p>
+                <div style="margin-bottom:16px;">
+                    <a href="@PageRoutes.Login" class="btn btn-primary w-100 rounded-pill">התחברות</a>
+                </div>
+                <div>
+                    <a href="@PageRoutes.Signup" class="btn btn-outline-primary w-100 rounded-pill">הרשמה</a>
+                </div>
+            </NotAuthorized>
+        </AuthorizeView>
+
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private User user { get; set; }
+
+    async Task Logout()
+    {
+        await auth.Logout();
+    }
+
+}

@@ -1,0 +1,579 @@
+@attribute [Authorize(Roles = Roles.User)]
+@attribute [Authorize(Policy = "VerifiedUser")]
+@page "/Unit/{UnitId:int}"
+@inject NavigationManager Nav
+@inject HttpClient Http
+
+@* ===== פופאפ תוצאות ===== *@
+@if (showResultModal && currentUnit.Quiz != null)
+{
+    <div class="lightbox-backdrop">
+        <div class="lightbox-content"
+             style="background:white; border-radius:20px; padding:40px; max-width:480px; width:90%; text-align:center;"
+             dir="rtl">
+
+            @if (quizPassed)
+            {
+                @if (!string.IsNullOrEmpty(currentUnit.Quiz.FeedbackTextSuccess))
+                {
+                    <div class="p-3 mb-4" style="background:#f0fff0; border-radius:12px; border:1px solid #c8e6c9;">
+                        <p class="mb-0">@currentUnit.Quiz.FeedbackTextSuccess</p>
+                    </div>
+                }
+
+                <button class="btn btn-primary rounded-pill px-5" @onclick="CloseResultAndContinue">
+                    המשך
+                </button>
+            }
+            else
+            {
+                @if (!string.IsNullOrEmpty(currentUnit.Quiz.FeedbackTextFail))
+                {
+                    <div class="p-3 mb-4" style="background:#fff3f3; border-radius:12px; border:1px solid #ffcdd2;">
+                        <p class="mb-0">@currentUnit.Quiz.FeedbackTextFail</p>
+                    </div>
+                }
+
+                @if (currentUnit.Quiz.BlockNextUnit)
+                {
+                    <button class="btn btn-warning rounded-pill px-5" @onclick="RetryOrContinue">
+                        נסיון חוזר
+                    </button>
+                }
+                else
+                {
+                    <div class="d-flex gap-3 justify-content-center">
+                        <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="CloseResultAndContinue">
+                            המשך
+                        </button>
+                    </div>
+                }
+            }
+
+        </div>
+    </div>
+}
+
+@if (user != null && currentUnit != null)
+{
+    @* ===== כפתור חזרה + כותרת ===== *@
+    <div class="d-flex justify-content-between align-items-start px-4 pt-3 pb-2" dir="rtl">
+        <div class="text-end">
+            <h1 class="fw-bold mb-0" style="font-size: 1.25rem;">
+                @if (currentMode == PageMode.Quiz)
+                {
+                    <span>בדיקת הבנה ותרגול</span>
+                }
+                else
+                {
+                    <span>@currentUnit.Title</span>
+                }
+            </h1>
+            @if (!string.IsNullOrEmpty(currentUnit.SubTitle) && currentMode != PageMode.Quiz)
+            {
+                <div class="text-muted small mb-1">@currentUnit.SubTitle</div>
+            }
+        </div>
+        <button class="btn btn-dark rounded-pill px-4" @onclick="GoBack">
+            חזרה למסלול ←
+        </button>
+    </div>
+
+    @* ===== SLIDES ===== *@
+    @if (currentMode == PageMode.Slides && currentUnit.Steps.Count > 0)
+    {
+        @* מידע פתיחה — מוצג רק בשקופית הראשונה; בשאר הכרטיס עולה למעלה *@
+        @if (currentStepIndex == 0 && (!string.IsNullOrEmpty(currentUnit.WhenToUse) || !string.IsNullOrEmpty(currentUnit.Purpose)))
+        {
+            <div class="px-4 pb-2 text-end" dir="rtl">
+                <p class="mb-2">
+                    <strong>מתי משתמשים ביחידה זו: </strong>@currentUnit.WhenToUse
+                </p>
+                @if (!string.IsNullOrEmpty(currentUnit.Purpose))
+                {
+                    <div class="purpose-box">
+                        <p class="fw-bold mb-2">מטרות היחידה</p>
+                        <ul class="mb-0">
+                            <li>@currentUnit.Purpose</li>
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+
+     @* PROGRESS BAR *@
+     <div class="px-4 pb-3" dir="rtl" style="max-width: 1320px; margin-right: 0; margin-left: auto;">
+         <div class="progress" style="height: 10px; border-radius: 8px;">
+                <div class="progress-bar progress-bar-orange"
+                     role="progressbar"
+                     aria-label="התקדמות בצפייה בשקופיות"
+                     aria-valuenow="@StepProgressPercent"
+                     aria-valuemin="0"
+                     aria-valuemax="100"
+                     aria-valuetext="@($"{StepProgressPercent}% התקדמות")"
+                     style="width: @StepProgressPercent%">
+                </div>
+            </div>
+            <small class="text-muted mt-1 d-block text-end">
+                שקופית @(currentStepIndex + 1) מתוך @currentUnit.Steps.Count
+            </small>
+        </div>
+
+        <div class="step-card d-flex gap-4 align-items-start">
+            <div class="flex-grow-1 text-end">
+                <h2 class="fw-bold mb-3" style="font-size: 1.25rem;">@CurrentStep.Title</h2>
+                <div class="step-body">@((MarkupString)CurrentStep.Content)</div>
+            </div>
+            @if (!string.IsNullOrEmpty(CurrentStep.ImageUrl))
+            {
+                <button type="button" class="step-img-wrap border-0 p-0 bg-transparent"
+                        @onclick="OpenLightbox"
+                        aria-label="הגדל תמונה">
+                    <img src="@($"{Nav.BaseUri}UploadedFiles/{CurrentStep.ImageUrl}")" class="step-img" alt="תמונה"/>
+                    <div class="zoom-overlay" aria-hidden="true">🔍</div>
+                </button>
+            }
+        </div>
+
+        @if (showLightbox && !string.IsNullOrEmpty(CurrentStep.ImageUrl))
+        {
+            <div class="lightbox-backdrop" @onclick="CloseLightbox" role="dialog" aria-modal="true" aria-label="תמונה מוגדלת">
+                <div class="lightbox-content" @onclick:stopPropagation="true">
+                    <button class="lightbox-close" @onclick="CloseLightbox" aria-label="סגור תמונה">✕</button>
+                    <img src="@($"{Nav.BaseUri}UploadedFiles/{CurrentStep.ImageUrl}")" class="lightbox-img"
+                         alt="תמונה מוגדלת"/>
+                </div>
+            </div>
+        }
+
+        <div class="d-flex justify-content-between align-items-center step-nav">
+            <button class="btn btn-outline-secondary rounded-pill px-4"
+                    @onclick="PrevStep"
+                    disabled="@(currentStepIndex <= 0)">
+                הקודם
+            </button>
+            @if (currentStepIndex < currentUnit.Steps.Count - 1)
+            {
+                <button class="btn btn-primary rounded-pill px-4 btn-next" @onclick="NextStep">
+                    הבא
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-primary rounded-pill px-4 btn-next" @onclick="GoToNext">
+                    הבא
+                </button>
+            }
+        </div>
+    }
+
+    @* ===== VIDEO ===== *@
+    else if (currentMode == PageMode.Video)
+    {
+        <div class="step-card text-end" dir="rtl">
+            <p class="fw-bold mb-3">צפו בסרטון הבא:</p>
+            @if (!string.IsNullOrEmpty(currentUnit.VideoDescription))
+            {
+                <p class="mb-3">@currentUnit.VideoDescription</p>
+            }
+            <div class="d-flex justify-content-center">
+                <iframe src="@ConvertToEmbedUrl(currentUnit.VideoUrl)"
+                        width="480" height="270"
+                        style="border-radius:12px; border:none;"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen>
+                </iframe>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center step-nav">
+            <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="GoPrev">
+                הקודם
+            </button>
+            <button class="btn btn-primary rounded-pill px-4 btn-next" @onclick="GoToNext">
+                @(IsLastBeforeQuiz() ? "סיום ומעבר למבדק" : "הבא")
+            </button>
+        </div>
+    }
+    
+    @* ===== DOWNLOAD ===== *@
+    else if (currentMode == PageMode.Download)
+    {
+        <div class="step-card text-end" dir="rtl">
+            <p class="fw-bold mb-3">הורידו את הקובץ הבא למחשב:</p>
+            
+            @if (!string.IsNullOrEmpty(currentUnit.FileDescription))
+            {
+                <p class="mb-3">@currentUnit.FileDescription</p>
+            }
+            <div class="download-box">
+                <p class="fw-bold mb-3">הורדת קובץ</p>
+                <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="none" stroke="#555"
+                     stroke-width="1.5" viewBox="0 0 24 24" class="mb-2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <a href="@($"{Nav.BaseUri}UploadedFiles/{currentUnit.FileUrl}")" download
+                   class="btn btn-primary rounded-pill px-4">הורדה</a>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center step-nav">
+            <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="GoPrev">
+                הקודם
+            </button>
+            <button class="btn btn-primary rounded-pill px-4 btn-next" @onclick="GoToNext">
+                @(IsLastBeforeQuiz() ? "סיום ומעבר למבדק" : "הבא")
+            </button>
+        </div>
+    }
+    @* ===== QUIZ ===== *@
+    else if (currentMode == PageMode.Quiz && currentUnit.Quiz != null)
+    {
+        <div class="step-card text-end" dir="rtl">
+            <p class="text-muted mb-4">אנא בחרו בתשובה הנכונה ביותר:</p>
+            @for (int i = 0; i < currentUnit.Quiz.Questions.Count; i++)
+            {
+                var q = currentUnit.Quiz.Questions[i];
+                var qi = i;
+                <div class="mb-4">
+                    <p class="fw-bold" style="font-size:1.05rem;">@(i + 1). @q.QuestionText</p>
+                    @if (q.QuestionType != "yesno")
+                    {
+                        <p class="text-muted small mb-2">ניתן לסמן יותר מתשובה אחת</p>
+                    }
+                    @foreach (var ans in q.Answers)
+                    {
+                        var a = ans;
+                        <label
+                            class="answer-option @(selectedAnswers.ContainsKey(qi) && selectedAnswers[qi].Contains(a.Id) ? "selected" : "")">
+                            @if (q.QuestionType != "yesno")
+                            {
+                                <input type="checkbox"
+                                       checked="@(selectedAnswers.ContainsKey(qi) && selectedAnswers[qi].Contains(a.Id))"
+                                       @onchange="e => ToggleAnswer(qi, a.Id, (bool)e.Value)"/>
+                            }
+                            else
+                            {
+                                <input type="radio" name="@($"q_{qi}")"
+                                       @onchange="() => SelectAnswer(qi, a.Id)"/>
+                            }
+                            <span>@a.AnswerText</span>
+                        </label>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center step-nav">
+            <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="GoPrev">
+                הקודם
+            </button>
+            <button class="btn btn-primary rounded-pill px-4 btn-next" @onclick="SubmitQuiz">
+                הגשה
+            </button>
+        </div>
+    }
+    @* אין שקופיות *@
+    else if (currentMode == PageMode.Slides && currentUnit.Steps.Count == 0)
+    {
+        <div class="text-center mt-5 text-muted" dir="rtl">
+            <h2 style="font-size: 1.25rem;">אין שקופיות ליחידה זו עדיין</h2>
+            <p>יש להוסיף שקופיות בעורך לפני תצוגה מקדימה</p>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int UnitId { get; set; }
+    [CascadingParameter] private User user { get; set; }
+    [SupplyParameterFromQuery(Name = "next")]
+    public int NextUnitId { get; set; }
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    bool isPreview => From == "editor";
+
+    bool showResultModal = false;
+    bool quizPassed = false;
+    int quizScore = 0;
+    bool showLightbox = false;
+    void OpenLightbox() => showLightbox = true;
+    void CloseLightbox() => showLightbox = false;
+
+    int currentStepIndex = 0;
+    Dictionary<int, List<int>> selectedAnswers = new();
+
+    enum PageMode { Slides, Video, Download, Quiz }
+    PageMode currentMode = PageMode.Slides;
+
+    UnitWithStepsDto currentUnit;
+    UnitStepDto CurrentStep => currentUnit?.Steps.Count > 0 ? currentUnit.Steps[currentStepIndex] : null;
+
+    int StepProgressPercent =>
+        currentUnit == null || currentUnit.Steps.Count == 0 ? 0
+        : (int)((currentStepIndex + 1) / (double)currentUnit.Steps.Count * 100);
+
+    bool HasVideo() =>
+        !string.IsNullOrWhiteSpace(currentUnit?.VideoUrl) &&
+        (currentUnit.VideoUrl.Contains("youtube") ||
+         currentUnit.VideoUrl.Contains("youtu.be") ||
+         currentUnit.VideoUrl.Contains("vimeo"));
+
+    bool HasFile() =>
+        !string.IsNullOrWhiteSpace(currentUnit?.FileUrl) &&
+        currentUnit.FileUrl.Length > 5;
+
+    bool HasQuiz() =>
+        currentUnit?.Quiz != null &&
+        currentUnit.Quiz.Questions.Count > 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (user == null) return;
+        currentStepIndex = 0;
+        currentMode = PageMode.Slides;
+        selectedAnswers = new Dictionary<int, List<int>>();
+
+        var res = await Http.GetAsync($"api/Learning/unit/{UnitId}");
+        if (res.IsSuccessStatusCode)
+            currentUnit = await res.Content.ReadFromJsonAsync<UnitWithStepsDto>();
+
+        if (!isPreview)
+        {
+            // טעינת התקדמות קיימת
+            var progressRes = await Http.GetAsync($"api/Learning/progress/get/{UnitId}");
+            if (progressRes.IsSuccessStatusCode)
+            {
+                var json = await progressRes.Content.ReadAsStringAsync();
+                if (json != "null" && !string.IsNullOrEmpty(json))
+                {
+                    var p = System.Text.Json.JsonSerializer.Deserialize<UserProgressDto>(json,
+                        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (p != null && p.CurrentStepNumber > 1 && p.Status != "done")
+                        currentStepIndex = p.CurrentStepNumber - 1;
+                }
+            }
+            // רשום כניסה
+            await Http.PostAsJsonAsync($"api/Learning/progress/start/{UnitId}", new { });
+        }
+    }
+
+    async Task NextStep()
+    {
+        if (currentStepIndex < currentUnit.Steps.Count - 1)
+        {
+            currentStepIndex++;
+            if (!isPreview)
+                await Http.PutAsJsonAsync($"api/Learning/progress/step/{UnitId}",
+                    new OrderDto { OrderIndex = currentStepIndex + 1 });
+        }
+    }
+
+    void PrevStep()
+    {
+        if (currentStepIndex > 0)
+            currentStepIndex--;
+    }
+
+    async Task GoToNext()
+    {
+        if (currentMode == PageMode.Slides)
+        {
+            if (HasVideo())
+                currentMode = PageMode.Video;
+            else if (HasFile())
+                currentMode = PageMode.Download;
+            else if (HasQuiz())
+                currentMode = PageMode.Quiz;
+            else
+            {
+                    await Http.PutAsJsonAsync($"api/Learning/progress/complete/{UnitId}",
+                        new CompleteUnitDto { Score = 100, Passed = true });
+                CloseResultAndContinue();
+            }
+        }
+        else if (currentMode == PageMode.Video)
+        {
+            if (HasFile()) currentMode = PageMode.Download;
+            else if (HasQuiz()) currentMode = PageMode.Quiz;
+            else GoBack();
+        }
+        else if (currentMode == PageMode.Download)
+        {
+            if (HasQuiz()) currentMode = PageMode.Quiz;
+            else GoBack();
+        }
+    }
+
+    void GoPrev()
+    {
+        if (currentMode == PageMode.Quiz)
+        {
+            if (HasFile()) currentMode = PageMode.Download;
+            else if (HasVideo()) currentMode = PageMode.Video;
+            else { currentMode = PageMode.Slides; currentStepIndex = currentUnit.Steps.Count - 1; }
+        }
+        else if (currentMode == PageMode.Download)
+        {
+            if (HasVideo()) currentMode = PageMode.Video;
+            else { currentMode = PageMode.Slides; currentStepIndex = currentUnit.Steps.Count - 1; }
+        }
+        else if (currentMode == PageMode.Video)
+        {
+            currentMode = PageMode.Slides;
+            currentStepIndex = currentUnit.Steps.Count - 1;
+        }
+    }
+
+    void SelectAnswer(int questionIndex, int answerId)
+    {
+        // לרדיו — תשובה אחת בלבד
+        selectedAnswers[questionIndex] = new List<int> { answerId };
+    }
+
+    void ToggleAnswer(int questionIndex, int answerId, bool isChecked)
+    {
+        // לרב ברירה — כמה תשובות
+        if (!selectedAnswers.ContainsKey(questionIndex))
+            selectedAnswers[questionIndex] = new List<int>();
+
+        if (isChecked && !selectedAnswers[questionIndex].Contains(answerId))
+            selectedAnswers[questionIndex].Add(answerId);
+        else if (!isChecked)
+            selectedAnswers[questionIndex].Remove(answerId);
+    }
+
+    async Task SubmitQuiz()
+    {
+        if (currentUnit.Quiz == null) return;
+
+        int correct = 0;
+        int total = currentUnit.Quiz.Questions.Count;
+
+        for (int i = 0; i < total; i++)
+        {
+            var question = currentUnit.Quiz.Questions[i];
+            // איסוף כל ה-ID של התשובות הנכונות לשאלה הזו
+            var correctAnswerIds = question.Answers
+                .Where(a => a.IsCorrect)
+                .Select(a => a.Id)
+                .OrderBy(id => id)
+                .ToList();
+
+            // איסוף ה-ID של התשובות שהמשתמש בחר
+            var selectedIds = selectedAnswers.ContainsKey(i)
+                ? selectedAnswers[i].OrderBy(id => id).ToList()
+                : new List<int>();
+
+            // השאלה נחשבת נכונה רק אם הסימונים זהים בדיוק
+            if (correctAnswerIds.SequenceEqual(selectedIds) && correctAnswerIds.Count > 0)
+                correct++;
+        }
+
+        quizScore = total > 0 ? (int)((double)correct / total * 100) : 0;
+        quizPassed = quizScore >= currentUnit.Quiz.PassingScore;
+
+        if (!isPreview && quizPassed)
+            await Http.PutAsJsonAsync($"api/Learning/progress/complete/{UnitId}",
+                new CompleteUnitDto { Score = quizScore, Passed = true });
+
+        showResultModal = true;
+    }
+
+    void GoBack()
+    {
+        if (From == "editor")
+            Nav.NavigateTo($"{Nav.BaseUri}Editor");
+        else
+            Nav.NavigateTo($"{Nav.BaseUri}MyProjects");
+    }
+
+    void CloseResultAndContinue()
+    {
+        showResultModal = false;
+        if (currentUnit.Quiz != null && currentUnit.Quiz.BlockNextUnit && !quizPassed)
+            return;
+
+        if (NextUnitId > 0)
+            Nav.NavigateTo($"{Nav.BaseUri}Unit/{NextUnitId}?next=0");
+        else
+            GoBack();
+    }
+
+    void RetryOrContinue()
+    {
+        showResultModal = false;
+        if (currentUnit.Quiz != null && !quizPassed)
+        {
+            selectedAnswers = new Dictionary<int, List<int>>();
+            currentMode = PageMode.Slides;
+            currentStepIndex = 0;
+        }
+        else
+        {
+            GoBack();
+        }
+    }
+    
+    bool IsLastBeforeQuiz()
+    {
+        // אם אין בוחן בכלל - הכפתור תמיד "הבא"
+        if (!HasQuiz()) return false;
+
+        // אנחנו במצב VIDEO - השאלה האם DOWNLOAD יהיה אחרי
+        if (currentMode == PageMode.Video)
+            return !HasFile(); // אם אין קובץ, אז VIDEO זה האחרון לפני המבדק
+
+        // אנחנו במצב DOWNLOAD - אם הגענו לכאן זה תמיד האחרון לפני המבדק
+        if (currentMode == PageMode.Download)
+            return true;
+
+        return false;
+    }
+
+    string ConvertToEmbedUrl(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return url;
+
+        // אם זה כבר embed - מחזירים כמו שזה
+        if (url.Contains("player.vimeo.com") || url.Contains("youtube.com/embed"))
+            return url;
+
+        // Vimeo: https://vimeo.com/123456789 או https://vimeo.com/123456789/hash
+        if (url.Contains("vimeo.com"))
+        {
+            string path = url.Replace("https://vimeo.com/", "").Replace("http://vimeo.com/", "").Replace("https://www.vimeo.com/", "").Replace("http://www.vimeo.com/", "");
+            var parts = path.Split('/');
+            string videoId = parts[0].Split('?')[0];
+
+            if (parts.Length > 1 && !string.IsNullOrEmpty(parts[1]))
+            {
+                string hash = parts[1].Split('?')[0];
+                return $"https://player.vimeo.com/video/{videoId}?h={hash}";
+            }
+
+            return $"https://player.vimeo.com/video/{videoId}";
+        }
+
+        // YouTube: https://www.youtube.com/watch?v=ABC
+        if (url.Contains("youtube.com/watch"))
+        {
+            string videoId = url.Split("v=")[1].Split('&')[0];
+            return $"https://www.youtube.com/embed/{videoId}";
+        }
+
+        // YouTube קצר: https://youtu.be/ABC
+        if (url.Contains("youtu.be/"))
+        {
+            string videoId = url.Replace("https://youtu.be/", "").Replace("http://youtu.be/", "").Split('?')[0];
+            return $"https://www.youtube.com/embed/{videoId}";
+        }
+
+        return url;
+    }
+}
+
+

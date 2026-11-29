@@ -1,0 +1,113 @@
+﻿@page "/Signup"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@inject NavigationManager nav
+
+
+<PageTitle>הרשמה לפורטל כותר ראשון</PageTitle>
+
+<!-- טופס הרשמה -->
+
+<div style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f9f4ef;">
+    <div style="background:white; border-radius:16px; padding:40px 48px; box-shadow:0 4px 24px rgba(0,0,0,0.1); width:100%; max-width:420px;" dir="rtl">
+
+        <div style="text-align:center; margin-bottom:24px;">
+            <img src="Images/logo.png" alt="לוגו כותר ראשון" style="width:120px; height:120px; object-fit:contain; margin-bottom:16px;"/>
+            <h4 class="fw-bold" style="color:#2E358F;">הרשמה</h4>
+        </div>
+
+        <EditForm Model="@newUser" OnValidSubmit="@signup">
+            <DataAnnotationsValidator />
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">שם פרטי</label>
+                <InputText class="form-control text-end" @bind-Value="newUser.FirstName" placeholder="הזן שם פרטי"/>
+                <ValidationMessage For="@(() => newUser.FirstName)" />
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">שם משפחה</label>
+                <InputText class="form-control text-end" @bind-Value="newUser.LastName" placeholder="הזן שם משפחה"/>
+                <ValidationMessage For="@(() => newUser.LastName)" />
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">אימייל</label>
+                <InputText class="form-control text-end" type="email" @bind-Value="newUser.Email" placeholder="הזן אימייל"/>
+                <ValidationMessage For="@(() => newUser.Email)" />
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">סיסמה</label>
+                <InputText class="form-control text-end" type="password" @bind-Value="newUser.Password" placeholder="הזן סיסמה"/>
+                <ValidationMessage For="@(() => newUser.Password)" />
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">אימות סיסמה</label>
+                <InputText class="form-control text-end" type="password" @bind-Value="newUser.ConfirmPassword" placeholder="הזן סיסמה שוב"/>
+                <ValidationMessage For="@(() => newUser.ConfirmPassword)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert alert-danger py-2 text-center small mb-3">@message</div>
+            }
+
+            <div style="margin-bottom:16px;">
+                <button type="submit" class="btn btn-primary w-100 rounded-pill" disabled="@loading">הרשמה</button>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <a href="api/Users/google/@PageRoutes.Signup" class="btn btn-outline-primary w-100 rounded-pill">הרשמה באמצעות גוגל</a>
+            </div>
+
+            <div style="text-align:center; margin-top:12px;">
+                <span class="small">כבר נרשמת? <a href="@PageRoutes.Login">התחברות</a></span>
+            </div>
+
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    SignupForm newUser = new SignupForm();
+    public string message = "";
+
+    [Inject]
+    public IAuthenticationService _Auth { get; set; }
+
+
+    [CascadingParameter]
+    private User user { get; set; }
+
+
+    bool loading = false;
+    protected override async Task OnInitializedAsync()
+    {
+        //אם משתמש קיים - מעבר לדף שלו
+        if (user != null)
+        {
+            nav.NavigateTo(PageRoutes.UserPage);
+        }
+    }
+
+    async Task signup()
+    {
+        message = "";
+        loading = true;
+        //האם הצליח להרשם
+        bool LoginOK = await _Auth.Signup(newUser);
+        if (LoginOK)
+        {
+            //מעבר לדף המשתמש
+            nav.NavigateTo(PageRoutes.UserPage);
+        }
+        else
+        {
+            message = "קרתה תקלה";
+        }
+
+        loading = false;
+    }
+}

@@ -1,0 +1,233 @@
+﻿@inject IAuthenticationService _Auth
+@inject HttpClient Http
+@inject IJSRuntime JS
+
+<AuthorizeView>
+    <Authorized>
+        <div class="portal-header d-flex justify-content-between align-items-center px-4 py-2" dir="rtl">
+
+            @* צד ימין — לוגו + כותרת + ניווט *@
+            <div class="d-flex align-items-center gap-3">
+                <img src="Images/logo.png" class="logo-img" alt="לוגו כותר ראשון"/>
+                <span class="portal-title fw-bold fs-5">@(user != null && user.Roles.Contains(Roles.Admin) ? "מערכת ניהול למידה כותר ראשון" : "פורטל ידע עובדי כותר ראשון")</span>
+                <a class="nav-link-header" href="@PageRoutes.UserPage">דף הבית</a>
+                <a class="nav-link-header" href="@PageRoutes.LandingPage">התנתקות</a>
+                @if (user != null && user.Roles.Contains(Roles.Admin))
+                {
+                    <a class="nav-link-header" href="@PageRoutes.Admin">ניהול משתמשים</a>
+                }
+                @if (user != null && user.Roles.Contains(Roles.Admin))
+                {
+                    <a class="nav-link-header" href="@PageRoutes.Editor">עורך</a>
+                }
+                <a class="nav-link-header" style="cursor:pointer" @onclick="OpenAbout">אודות</a>
+            </div>
+
+            @* צד שמאל — שם משתמש + פעמון + אות *@
+            @if (user != null)
+            {
+                <div class="d-flex align-items-center gap-3">
+                    <span class="user-greeting fw-semibold">שלום, @user.FirstName @user.LastName</span>
+
+                    @* פעמון התראות *@
+                    <div class="bell-wrapper" @onclick="ToggleNotifications">
+                        <img src="Images/bell-icon-16.png" class="bell-icon" alt="פעמון"/>
+                        @if (unreadCount > 0)
+                        {
+                            <span class="bell-badge">@unreadCount</span>
+                        }
+                    </div>
+
+                    <div class="profile-pic-placeholder">
+                        <span>@(user.FirstName?.Length > 0 ? user.FirstName[0] : '?')</span>
+                    </div>
+                </div>
+            }
+
+        </div>
+
+        @* פופאפ התראות *@
+        @if (showNotifications)
+        {
+            <div class="notif-backdrop" @onclick="CloseNotifications">
+                <div class="notif-box" dir="rtl" @onclick:stopPropagation="true">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold mb-0">התראות</h6>
+                        @if (notifications.Count > 0)
+                        {
+                            <button class="btn btn-sm btn-outline-danger rounded-pill px-3"
+                                    @onclick="ClearNotifications">
+                                ניקוי הכל
+                            </button>
+                        }
+                    </div>
+                    @if (notifications.Count == 0)
+                    {
+                        <p class="text-muted text-center small">אין התראות</p>
+                    }
+                    else
+                    {
+                        @foreach (var n in notifications)
+                        {
+                            <div class="notif-item">
+                                <div class="fw-semibold">יחידה: @n.UnitTitle</div>
+                                <div class="text-muted small">שלב: @n.StageName</div>
+                                <div class="text-muted small">@FormatDate(n.CreatedAt)</div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+
+    </Authorized>
+
+    <NotAuthorized>
+        <div class="navbar navbar-dark">
+            <div class="container-fluid justify-content-start">
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="@PageRoutes.LandingPage" Match="NavLinkMatch.All">
+                        <span aria-hidden="true"></span>דף הבית
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="@PageRoutes.Login">
+                        <span aria-hidden="true"></span>התחברות
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <NavLink class="nav-link" href="@PageRoutes.Signup">
+                        <span aria-hidden="true"></span>הרשמה
+                    </NavLink>
+                </div>
+                <div class="nav-item">
+                    <a class="nav-link" style="cursor:pointer" @onclick="OpenAbout">
+                        <span aria-hidden="true"></span>אודות
+                    </a>
+                </div>
+            </div>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@* ===== מודאל אודות ===== *@
+@if (showAbout)
+{
+    <div class="about-backdrop" @onclick="CloseAbout">
+        <div class="about-modal" dir="rtl" @onclick:stopPropagation="true"  role="dialog" aria-modal="true" aria-label="אודות">
+
+            @* Header *@
+            <div class="about-header">
+                <span class="about-header-title">אודות</span>
+                <button class="about-close-btn" @onclick="CloseAbout" aria-label="סגירה">✕</button>
+            </div>
+
+            @* Body *@
+            <div class="about-body">
+
+                @* שם הפרויקט + תיאור *@
+                <h2 class="about-project-name">מערכת ניהול למידה כותר ראשון</h2>
+                <p class="about-project-desc">מערכת אונבורדינג לעובדי רשת ספריות כותר ראשון</p>
+
+                @* שנה *@
+                <p class="about-year">פרויקט גמר, תשפ"ו</p>
+
+                @* קישור לפקולטה *@
+                <p class="about-faculty">
+                    <a href="https://www.hit.ac.il/academic/instructional-technologies/ba" target="_blank" rel="noopener">
+                        הפקולטה לטכנולוגיות למידה
+                    </a>
+                </p>
+
+                @* בלוק צוות + לוגו HIT *@
+                <div class="about-block">
+                    <div class="about-block-text">
+                        <p><strong>צוות הפרויקט:</strong></p>
+                        <p>בגרטי יובידזה</p>
+                        <p>נועה מזור</p>
+                        <p class="mt-2"><strong>מנחים:</strong></p>
+                        <p>עמרי כהנא</p>
+                        <p>תימור יגאל</p>
+                    </div>
+                    <div class="about-block-logo-hit">
+                        <img src="Images/hit-logo.png" alt="לוגו HIT"/>
+                    </div>
+                </div>
+
+                @* בלוק ארגון + לוגו כותר ראשון *@
+                <div class="about-block">
+                    <div class="about-block-text">
+                        <p>בשיתוף עם <strong>כותר ראשון</strong></p>
+                        <p><strong>נציגת הארגון:</strong></p>
+                        <p>חן בלום</p>
+                    </div>
+                    <div class="about-block-logo">
+                        <img src="Images/logo.png" alt="לוגו כותר ראשון"/>
+                    </div>
+                </div>
+
+            </div>
+
+            @* Footer *@
+            <div class="about-footer">
+                © כל הזכויות שמורות למכון טכנולוגי חולון HIT
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private User user { get; set; }
+
+    bool showNotifications = false;
+    bool showAbout = false;
+    int unreadCount = 0;
+    List<NotificationDto> notifications = new();
+
+    protected override void OnInitialized()
+    {
+        // מאזין לאירוע - יקרא רק כשמשתמש מתחבר/מתנתק
+        _Auth.OnNotificationsUpdated += HandleNotificationsUpdated;
+    }
+
+    async void HandleNotificationsUpdated(List<NotificationDto> newNotifications)
+    {
+        notifications = newNotifications ?? new();
+        var lastSeen = await JS.InvokeAsync<string>("localStorage.getItem", "lastSeenNotif");
+        int lastId = int.TryParse(lastSeen, out int val) ? val : 0;
+        unreadCount = notifications.Count(n => n.Id > lastId);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task ToggleNotifications()
+    {
+        showNotifications = !showNotifications;
+        if (showNotifications && notifications.Count > 0)
+        {
+            int maxId = notifications.Max(n => n.Id);
+            await JS.InvokeVoidAsync("localStorage.setItem", "lastSeenNotif", maxId.ToString());
+            unreadCount = 0;
+        }
+    }
+
+    void CloseNotifications() => showNotifications = false;
+
+    void OpenAbout() => showAbout = true;
+    void CloseAbout() => showAbout = false;
+
+    string FormatDate(string raw)
+    {
+        if (DateTime.TryParse(raw, out var dt))
+            return dt.ToString("dd/MM/yyyy HH:mm");
+        return raw;
+    }
+
+    async Task ClearNotifications()
+    {
+        await Http.DeleteAsync("api/Learning/notifications");
+        notifications = new();
+        unreadCount = 0;
+    }
+
+}

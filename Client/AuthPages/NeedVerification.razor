@@ -1,0 +1,136 @@
+﻿@page "/Verify-Email"
+@inject NavigationManager nav
+@using System.Web
+@attribute [Authorize]
+
+<div class="d-flex justify-content-center align-items-center"
+     style="min-height: 100vh; background-color: #f9f4ef;" dir="rtl">
+
+    <div class="card shadow-sm p-4 text-center"
+         style="background-color: white; border-radius: 20px; max-width: 420px; width: 100%; border: none;">
+
+        <div class="d-flex justify-content-center mb-3">
+            <img src="@($"{nav.BaseUri}Images/logo.png")"
+                 alt="לוגו כותר ראשון"
+                 style="width: 90px; height: 90px;"/>
+        </div>
+
+        <h3 class="fw-bold mb-3" style="color:#2E358F;">נרשמת בהצלחה!</h3>
+
+        @if (user != null)
+        {
+            <p class="mb-4 text-muted">
+                שלחנו לך מייל אימות לכתובת
+                <span class="fw-semibold" style="color:#2E358F;">@user.Email</span>.
+                <br/>
+                לאימות המייל יש ללחוץ על הקישור שנשלח לך.
+            </p>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small" role="alert">@message</div>
+            }
+
+            <button class="btn btn-primary rounded-pill px-4 py-2 mb-3 w-100"
+                    @onclick="GoToLogin">
+                חזרה לדף ההתחברות
+            </button>
+
+            <button class="btn btn-outline-secondary rounded-pill px-4 py-2 w-100"
+                    @onclick="ResendVerification"
+                    disabled="@(timer>0)">
+                @if (timer > 0)
+                {
+                    <span>שלחו לי מייל אימות חדש (@timer)</span>
+                }
+                else
+                {
+                    <span>שלחו לי מייל אימות חדש</span>
+                }
+            </button>
+        }
+        else
+        {
+            <p class="text-muted">טוען...</p>
+        }
+    </div>
+</div>
+
+
+@code {
+
+    [CascadingParameter]
+    private User user { get; set; }
+
+    [Inject]
+    public IAuthenticationService _Auth { get; set; }
+
+    int timer = 15;
+    string message = "";
+    bool isError = false;
+    bool initialSendDone = false;
+
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // שולח רק כשיש user אמיתי, ורק פעם אחת
+        if (user != null && !initialSendDone)
+        {
+            initialSendDone = true;
+            await ResendVerification();
+        }
+    }
+
+    async Task updateTimer()
+    {
+        if (timer == 0)
+            return;
+
+        await Task.Delay(1000);
+        timer--;
+        StateHasChanged();
+        await updateTimer();
+    }
+
+    private async void GoToLogin()
+    {
+        await _Auth.Logout();
+        nav.NavigateTo(PageRoutes.Login);
+    }
+
+    private async Task ResendVerification()
+    {
+        if (user == null)
+        {
+            message = "טוען נתוני משתמש...";
+            isError = true;
+            return;
+        }
+
+        message = "";
+        isError = false;
+        string sendCode = await _Auth.ResendVerafication(user);
+        switch (sendCode)
+        {
+            case AuthResults.Success:
+                timer = 15;
+                message = $"נשלח מייל אימות לכתובת {user.Email}";
+                isError = false;
+                await updateTimer();
+                break;
+            case AuthResults.EmailFailed:
+                message = "תקלה בשליחת מייל אימות";
+                isError = true;
+                break;
+            case AuthResults.UserNotFound:
+                message = "לא קיים משתמש במייל זה";
+                isError = true;
+                break;
+            default:
+                message = "קרתה תקלה";
+                isError = true;
+                break;
+        }
+    }
+
+}

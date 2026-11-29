@@ -1,0 +1,208 @@
+
+/* Progress */
+.progress-bar-orange {
+    background-color: #FC9A48 !important;
+    border-radius: 8px;
+}
+
+.nav-link-header:hover {
+    text-decoration: underline;
+    color: #1a2570;
+}
+
+/* Step Card */
+.step-card {
+    background: white;
+    padding: 0 32px 32px 32px;
+    min-height: 400px;
+    max-width: 1280px;
+    margin-right: 20px;
+    margin-left: 20px;
+    margin-bottom: 90px;
+}
+
+.step-img {
+    width: 320px;
+    height: 220px;
+    margin-left: 200px;
+    object-fit: cover;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
+.step-img-placeholder {
+    width: 320px;
+    height: 220px;
+    margin-left: 200px;
+    background: #f0e8ff;
+    border-radius: 12px;
+    font-size: 48px;
+    flex-shrink: 0;
+}
+
+.step-body {
+    font-size: 1rem;
+    line-height: 2;
+    color: #333;
+    white-space: pre-line;
+}
+
+/* ניווט — קבוע בתחתית המסך */
+.step-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: white;
+    border-top: 1px solid #eee;
+    padding: 16px 24px !important;
+    z-index: 50;
+}
+
+/* Zoom */
+.step-img-wrap {
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.step-img-wrap:hover .zoom-overlay {
+    opacity: 1;
+}
+
+.step-img-placeholder {
+    position: relative;
+    cursor: pointer;
+}
+
+.zoom-overlay {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(0,0,0,0.5);
+    color: white;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.step-img-placeholder:hover .zoom-overlay {
+    opacity: 1;
+}
+.btn-next {
+    display: block;
+}
+/* Lightbox */
+.lightbox-backdrop {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.lightbox-content {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+}
+
+.lightbox-img {
+    max-width: 90vw;
+    max-height: 85vh;
+    border-radius: 12px;
+    object-fit: contain;
+}
+
+.lightbox-close {
+    position: absolute;
+    top: -16px;
+    left: -16px;
+    background: white;
+    border: none;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 10000;
+}
+/* ===== QUIZ ===== */
+.answer-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-direction: row;
+    border: 1.5px solid #ddd;
+    border-radius: 30px;
+    padding: 12px 20px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: border-color 0.15s, background 0.15s;
+    width: 100%;
+    text-align: right;
+}
+
+.answer-option:hover {
+    border-color: #FC9A48;
+    background: #fff8f2;
+}
+
+.answer-option.selected {
+    border-color: #FC9A48;
+    background: #fff3e8;
+}
+
+.answer-option input[type="radio"] {
+    accent-color: #FC9A48;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+}
+
+/* ===== DOWNLOAD ===== */
+.download-box {
+    border: 1.5px solid #ddd;
+    border-radius: 14px;
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 480px;
+    margin: 0 auto;
+    background: #fafafa;
+}
+.purpose-box {
+    background: #fff8f0;
+    border-right: 4px solid #FCBF8C;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 8px;
+    max-width: 1272px;
+    margin-right: 0;
+    margin-left: auto;
+}
+button.step-img-wrap {
+    background: transparent;
+    cursor: pointer;
+}
+
+button.step-img-wrap:focus-visible {
+    outline: 2px solid #2E358F;
+    outline-offset: 2px;
+    border-radius: 12px;
+}

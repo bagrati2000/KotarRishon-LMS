@@ -1,0 +1,192 @@
+﻿@page "/Admin"
+
+<!-- ניהול משתמשים - רק אדמין יכול להיכנס -->
+@using Microsoft.AspNetCore.Authorization
+
+@attribute [Authorize(Roles = Roles.Admin)]
+
+
+
+<div class="px-4 py-4" dir="rtl">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="fw-bold mb-0" style="color:#2E358F;">ניהול משתמשים</h5>
+        <button class="btn btn-primary rounded-pill px-4"
+                @onclick="@(()=>userToAdd = new UserAddedByAdmin())">
+            + הוספת משתמש
+        </button>
+    </div>
+
+    <div class="d-flex gap-2 mb-4">
+        <button class="btn btn-outline-primary rounded-pill px-3"
+                @onclick="@(()=>ShowUsers(""))">ממתינים לאישור</button>
+        <button class="btn btn-outline-primary rounded-pill px-3"
+                @onclick="@(()=>ShowUsers(Roles.User))">משתמשים שאושרו</button>
+        <button class="btn btn-outline-primary rounded-pill px-3"
+                @onclick="@(()=>ShowUsers(Roles.Admin))">אדמינים</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert alert-info text-end py-2 small mb-3">@message</div>
+    }
+
+    @if (userToAdd != null)
+    {
+        <div class="p-4 mb-4" style="background:#FEF5ED; border:1px solid #f0dfc8; border-radius:12px;">
+            <h6 class="fw-bold mb-3">הוספת משתמש חדש</h6>
+            <EditForm Model="userToAdd" OnSubmit="AddUser">
+                <div class="row g-3">
+                    <div class="col">
+                        <label class="form-label">שם פרטי</label>
+                        <InputText class="form-control text-end" @bind-Value="userToAdd.FirstName" placeholder="שם פרטי"/>
+                    </div>
+                    <div class="col">
+                        <label class="form-label">שם משפחה</label>
+                        <InputText class="form-control text-end" @bind-Value="userToAdd.LastName" placeholder="שם משפחה"/>
+                    </div>
+                    <div class="col">
+                        <label class="form-label">מייל</label>
+                        <InputText class="form-control text-end" @bind-Value="userToAdd.Email" placeholder="כתובת מייל"/>
+                    </div>
+                    <div class="col-auto d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary rounded-pill px-4" disabled="@loading">הוספה</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    <div style="border:1px solid #eee; border-radius:12px; overflow:hidden;">
+        <table class="table table-hover mb-0 text-end">
+            <thead style="background:#2E358F; color:white;">
+                <tr>
+                    <th>שם פרטי</th>
+                    <th>שם משפחה</th>
+                    <th>כתובת מייל</th>
+                    <th>תאריך הרשמה</th>
+                    <th>משתמש</th>
+                    <th>אדמין</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (UserForAdmin user in users)
+                {
+                    <tr>
+                        <td>@user.FirstName</td>
+                        <td>@user.LastName</td>
+                        <td>@user.Email</td>
+                        <td>@user.RegisterDate</td>
+                        <td>
+                            <input type="checkbox"
+                                   aria-label="@($"תפקיד משתמש עבור {user.FirstName} {user.LastName}")"
+                                   checked="@user.Roles.Contains(Roles.User)"
+                                   @onchange="@(()=>toggleRole(user, Roles.User))"/>
+                        </td>
+                        <td>
+                            <input type="checkbox"
+                                   aria-label="@($"תפקיד אדמין עבור {user.FirstName} {user.LastName}")"
+                                   checked="@user.Roles.Contains(Roles.Admin)"
+                                   @onchange="@(()=>toggleRole(user, Roles.Admin))"/>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+
+@code {
+    List<UserForAdmin> users = new List<UserForAdmin>();
+    string message = "";
+
+    bool loading = false;
+    UserAddedByAdmin userToAdd = null;
+
+    [Inject]
+    public IAuthenticationService _Auth { get; set; }
+
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ShowUsers("");
+    }
+
+    async Task AddUser()
+    {
+        message = "";
+
+        loading = true;
+        AdminResults newUser = await _Auth.AdminAddUser(userToAdd);
+        if (newUser.User != null)
+        {
+            userToAdd = null;
+            users.Add(newUser.User);
+        }
+
+        switch (newUser.Result)
+        {
+            case AuthResults.ChangeRoleFailed:
+                message = "קרתה תקלה באישור המשתמש";
+                break;
+            case AuthResults.Exists:
+                message = "המשתמש כבר קיים";
+                break;
+            case AuthResults.CreateUserFailed:
+                message = "קרתה תקלה ביצירת המשתמש";
+                break;
+            case AuthResults.EmailFailed:
+                message = "שליחת אימייל נכשלה";
+                break;
+            default:
+                message = "המשתמש נוסף בהצלחה";
+                break;
+        }
+
+        loading = false;
+    }
+
+
+    async Task toggleRole(UserForAdmin user, string role)
+    {
+        message = "";
+
+        AdminResults auth = await _Auth.ToggleUserRole(user, role);
+
+        if (auth.User == null)
+        {
+            message = "קרתה תקלה";
+        }
+        else
+        {
+            UserForAdmin user2change =  users.Where(u => u.Id == user.Id).FirstOrDefault();
+            if (user2change == null)
+            {
+                message = "קרתה תקלה";
+                return;
+            }
+            user2change.Roles = auth.User.Roles;
+            if (auth.Result == AuthResults.EmailFailed)
+            {
+                message = "קרתה תקלה בשליחת מייל";
+            }
+            else
+            {
+                message = $"המשתמש {user.FirstName} {user.LastName} עודכן בהצלחה";
+            }
+        }
+    }
+    async Task ShowUsers(string roles)
+    {
+        message = "";
+
+        users = await _Auth.GetUsersByRoles(roles);
+        if (users == null)
+            message = "קרתה תקלה";
+    }
+
+
+}

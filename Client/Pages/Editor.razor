@@ -1,0 +1,239 @@
+@attribute [Authorize(Roles = Roles.Admin)]
+@attribute [Authorize(Policy = "VerifiedUser")]
+@page "/Editor"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+@if (user != null)
+{
+    <div class="d-flex align-items-center gap-3 px-4 py-3" dir="rtl">
+        <button class="btn btn-primary rounded-3 px-4"
+                @onclick="() => Nav.NavigateTo(PageRoutes.CreateUnitPage)">
+            + יצירת יחידת תוכן חדשה
+        </button>
+
+        <select class="form-select" style="width:200px" @onchange="FilterByStage">
+            <option value="0">סינון לפי שלב</option>
+            @foreach (var stage in stages)
+            {
+                <option value="@stage.Id">@stage.Name</option>
+            }
+        </select>
+
+        <select class="form-select" style="width:200px" @onchange="FilterByStatus">
+            <option value="">סינון לפי סטטוס</option>
+            <option value="Draft">טיוטה</option>
+            <option value="Published">פורסם</option>
+        </select>
+    </div>
+
+    @if (!string.IsNullOrEmpty(msg))
+    {
+        @if (isError)
+        {
+            <div class="alert alert-danger mx-4 text-end">@msg</div>
+        }
+        else
+        {
+            <div class="alert alert-success mx-4 text-end">@msg</div>
+        }
+    }
+
+    <div class="px-4 pb-4" dir="rtl">
+        <table class="table text-end"
+               style="border-collapse: separate; border-spacing: 0; border: 2px solid black; border-radius: 12px; overflow: hidden; width: 100%;">
+            <thead style="background:#FCBF8C;">
+            <tr>
+                <th style="width:40px;"></th>
+                <th style="padding-right:20px;">שלב</th>
+                <th style="padding-right:20px;">שם יחידה</th>
+                <th style="padding-right:20px;">נוצר בתאריך</th>
+                <th style="padding-right:20px;">סטטוס</th>
+                <th style="width:120px; text-align:center; padding-right:15px;">פעולות</th>
+            </tr>
+            </thead>
+            <tbody>
+            @if (filteredUnits.Count > 0)
+            {
+                @foreach (var unit in filteredUnits)
+                {
+                    <tr draggable="true"
+                        @ondragstart="() => OnDragStart(filteredUnits.IndexOf(unit))"
+                        @ondragover:preventDefault="true"
+                        @ondrop="() => OnDrop(filteredUnits.IndexOf(unit))"
+                        style="cursor:grab;">
+                        <td style="color:#aaa; width:40px; padding-right:70px; padding-top: 15px">
+                            <div class="custom-tooltip-wrapper">
+                                <span>⠿</span>
+                                <span class="custom-tooltip">גררו לשינוי<br/> רצף הלמידה</span>
+                            </div>
+                        </td>
+                        <td style="padding-right:20px; padding-top: 14px">@unit.StageName</td>
+                        <td style="padding-right:20px; padding-top: 14px">@unit.Title</td>
+                        <td style="padding-right:20px; padding-top: 14px">@FormatDate(unit.CreatedAt)</td>
+                        <td style="padding-right:20px; padding-top: 14px">@(unit.Status == "Published" ? "פורסם" : "טיוטה")</td>
+                        <td class="text-center" style="width:140px;">
+                            <div class="d-flex gap-1 justify-content-center align-items-center">
+                                <div class="custom-tooltip-wrapper" style="margin-left: 12px;">
+                                    <button aria-label="פרסום לעובדים" class="btn btn-sm p-0" @onclick="() => PublishUnit(unit.Id)">
+                                        <img src="Images/publish.png" style="width:24px; height:24px;"/>
+                                    </button>
+                                    <span class="custom-tooltip">פרסום לעובדים</span>
+                                </div>
+                                <div class="custom-tooltip-wrapper">
+                                    <button aria-label="תצוגה מקדימה" class="btn btn-sm p-0" @onclick="() => GoToPreview(unit.Id)">
+                                        <img src="Images/eye.png" style="width:58px; height:58px;"/>
+                                    </button>
+                                    <span class="custom-tooltip">תצוגה מקדימה</span>
+                                </div>
+                                <div class="custom-tooltip-wrapper">
+                                    <button aria-label="עריכה" class="btn btn-sm p-0" @onclick="() => GoToEdit(unit.Id)">
+                                        <img src="Images/Pencil.png" style="width:48px; height:48px;"/>
+                                    </button>
+                                    <span class="custom-tooltip">עריכת יחידה</span>
+                                </div>
+                                <div class="custom-tooltip-wrapper">
+                                    <button aria-label="מחיקה" class="btn btn-sm p-0"
+                                            @onclick="() =>DeleteUnit(unit.Id)">
+                                        <img src="Images/Trash.png" style="width:48px; height:48px;"/>
+                                    </button>
+                                    <span class="custom-tooltip">מחיקה</span>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">אין יחידות עדיין</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    
+}
+
+@code {
+    [CascadingParameter] private User user { get; set; }
+
+    List<StageDto> stages = new();
+    List<LearningUnitDto> units = new();
+    List<LearningUnitDto> filteredUnits = new();
+    string msg = "";
+    bool isError = false;
+    int selectedStageId = 0;
+    string selectedStatus = "";
+    int dragFromIndex = -1;
+
+    void GoToEdit(int id) => Nav.NavigateTo("CreateUnitPage/" + id);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (user == null) return;
+        await LoadData();
+    }
+
+    async Task LoadData()
+    {
+        var r1 = await Http.GetAsync("api/Editor/stages");
+        if (r1.IsSuccessStatusCode)
+            stages = await r1.Content.ReadFromJsonAsync<List<StageDto>>() ?? new();
+
+        var r2 = await Http.GetAsync("api/Editor/units");
+        if (r2.IsSuccessStatusCode)
+        {
+            units = await r2.Content.ReadFromJsonAsync<List<LearningUnitDto>>() ?? new();
+            filteredUnits = units.ToList();
+        }
+    }
+
+    void FilterByStage(ChangeEventArgs e)
+    {
+        selectedStageId = int.TryParse(e.Value?.ToString(), out int id) ? id : 0;
+        ApplyFilters();
+    }
+
+    void FilterByStatus(ChangeEventArgs e)
+    {
+        selectedStatus = e.Value?.ToString() ?? "";
+        ApplyFilters();
+    }
+
+    void ApplyFilters()
+    {
+        filteredUnits = units
+            .Where(u => selectedStageId == 0 || u.StageId == selectedStageId)
+            .Where(u => string.IsNullOrEmpty(selectedStatus) || u.Status == selectedStatus)
+            .ToList();
+    }
+
+    async Task DeleteUnit(int id)
+    {
+        var res = await Http.DeleteAsync($"api/Editor/units/{id}");
+        if (res.IsSuccessStatusCode)
+            await LoadData();
+        else
+        {
+            msg = "שגיאה במחיקה";
+            isError = true;
+        }
+    }
+
+    async Task PublishUnit(int id)
+    {
+        var res = await Http.PutAsJsonAsync($"api/Editor/units/{id}/publish", new { });
+        if (res.IsSuccessStatusCode)
+        {
+            msg = "היחידה פורסמה בהצלחה!";
+            isError = false;
+            await LoadData();
+        }
+        else
+        {
+            msg = "שגיאה בפרסום היחידה";
+            isError = true;
+        }
+    }
+    string FormatDate(string raw)
+    {
+        if (DateTime.TryParse(raw, out var dt))
+            return dt.ToString("dd/MM/yyyy");
+        return raw;
+    }
+
+    void GoToPreview(int unitId)
+    {
+        var allUnits = filteredUnits;
+        int currentIndex = allUnits.FindIndex(u => u.Id == unitId);
+        int nextUnitId = (currentIndex >= 0 && currentIndex < allUnits.Count - 1)
+            ? allUnits[currentIndex + 1].Id
+            : 0;
+        Nav.NavigateTo($"Unit/{unitId}?from=editor&next={nextUnitId}");
+    }
+    
+    void OnDragStart(int index)
+    {
+        dragFromIndex = index;
+    }
+
+    async Task OnDrop(int toIndex)
+    {
+        if (dragFromIndex == -1 || dragFromIndex == toIndex) return;
+
+        var item = filteredUnits[dragFromIndex];
+        filteredUnits.RemoveAt(dragFromIndex);
+        filteredUnits.Insert(toIndex, item);
+        dragFromIndex = -1;
+
+        for (int i = 0; i < filteredUnits.Count; i++)
+        {
+            await Http.PutAsJsonAsync($"api/Editor/units/{filteredUnits[i].Id}/order",
+                new { OrderIndex = i });
+        }
+    }
+
+}
+

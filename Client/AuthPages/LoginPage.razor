@@ -1,0 +1,108 @@
+﻿@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@inject NavigationManager nav
+
+
+<PageTitle>התחברות לפורטל כותר ראשון</PageTitle>
+
+<!-- טופס התחברות -->
+@page "/Login"
+
+<div style="min-height:100vh; display:flex; align-items:center; justify-content:center; background:#f9f4ef;">
+    <div style="background:white; border-radius:16px; padding:40px 48px; box-shadow:0 4px 24px rgba(0,0,0,0.1); width:100%; max-width:420px;" dir="rtl">
+
+        <div style="text-align:center; margin-bottom:24px;">
+            <img src="Images/logo.png" alt="לוגו כותר ראשון" style="width:120px; height:120px; object-fit:contain; margin-bottom:16px;"/>
+            <h4 class="fw-bold" style="color:#2E358F;">התחברות</h4>
+        </div>
+
+        <EditForm Model="@loginUser" OnValidSubmit="@login">
+            <DataAnnotationsValidator />
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">מייל</label>
+                <InputText class="form-control" @bind-Value="loginUser.Email" placeholder="הזן מייל"/>
+                <ValidationMessage For="@(() => loginUser.Email)" />
+            </div>
+
+            <div style="margin-bottom:16px;">
+                <label class="form-label fw-semibold">סיסמה</label>
+                <InputText class="form-control" type="password" @bind-Value="loginUser.Password" placeholder="הזן סיסמה"/>
+                <ValidationMessage For="@(() => loginUser.Password)" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <div class="alert alert-danger py-2 text-center small">@message</div>
+            }
+
+            <div style="margin-bottom:16px;">
+                <button type="submit" class="btn btn-primary w-100 rounded-pill" disabled="@loading">התחברות</button>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <a href="api/Users/google/@PageRoutes.Login" class="btn btn-outline-primary w-100 rounded-pill">התחברות באמצעות גוגל</a>
+            </div>
+
+            <div style="text-align:center; margin-top:8px;">
+                <a href="@PageRoutes.ForgetPassword" class="small text-muted">שכחת סיסמה?</a>
+            </div>
+
+            <div style="text-align:center; margin-top:12px;">
+                <span class="small">אין לך חשבון? <a href="@PageRoutes.Signup">הרשמה</a></span>
+            </div>
+
+        </EditForm>
+    </div>
+</div>
+
+
+
+@code {
+
+
+    private LoginForm loginUser = new LoginForm();
+
+    public string message = "";
+    bool loading = false;
+
+    [Inject]
+    public IAuthenticationService _Auth { get; set; }
+
+
+    [CascadingParameter]
+    private User user { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //אם יש משתמש מחובר כבר - לעבור לדף שלו
+        if (user != null)
+        {
+
+            nav.NavigateTo(PageRoutes.UserPage);
+        }
+    } 
+
+    async Task login()
+    {
+        loading = true;
+        message = "";
+
+        //ניסיון התחברות
+        bool LoginOK = await _Auth.Login(loginUser);
+
+        //אם הצליח להתחבר - מעבר לדף המשתמש
+        if (LoginOK){
+            nav.NavigateTo(PageRoutes.UserPage);
+            StateHasChanged();
+        }
+        else
+        {
+            message = "שם המשתמש או הסיסמה אינם נכונים";
+        }
+        loading = false;
+
+    }
+
+
+}

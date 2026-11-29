@@ -1,0 +1,207 @@
+﻿@* ניהול משתמשים - רק יוזר מאושר יכול להיכנס *@
+@attribute [Authorize(Roles = Roles.User)]
+@attribute [Authorize(Policy = "VerifiedUser")]
+@page "/MyProjects"
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@if (user != null)
+{
+    @* ===== PROGRESS BAR ===== *@
+    <div class="progress-section d-flex align-items-center gap-3 px-4 py-3" dir="rtl">
+        <span class="progress-label fw-semibold text-nowrap">@progressPercent% הושלמו</span>
+        <div class="progress flex-grow-1" style="height: 18px; border-radius: 10px;">
+            <div class="progress-bar progress-bar-orange"
+                 role="progressbar"
+                 aria-label="התקדמות במסלול הלמידה"
+                 aria-valuenow="@progressPercent"
+                 aria-valuemin="0"
+                 aria-valuemax="100"
+                 aria-valuetext="@($"{progressPercent}% הושלמו")"
+                 style="width: @progressPercent%">
+            </div>
+        </div>
+        <button class="btn btn-primary btn-continue rounded-pill px-4" @onclick="ContinueFromLastUnit">המשך למידה</button>
+    </div>
+
+    @* ===== MAIN LAYOUT ===== *@
+    <div class="main-layout d-flex" dir="rtl">
+
+        @* SIDEBAR שלבים *@
+        <div class="sidebar p-3">
+            <h2 class="sidebar-title fw-bold mb-3">שלבים</h2>
+            @for (int i = 0; i < stages.Count; i++)
+            {
+                var stage = stages[i];
+                var num = i + 1;
+                <button type="button"
+                        class="sidebar-item w-100 border-0 @(stage.Id == selectedStageId ? "active" : "")"
+                        @onclick="() => SelectStage(stage.Id)"
+                        aria-pressed="@(stage.Id == selectedStageId)">
+                    @if (IsStageCompleted(stage.Id))
+                    {
+                        <span class="stage-check me-1" aria-label="הושלם">✔</span>
+                    }
+                    שלב @num: @stage.Name
+                </button>
+            }
+        </div>
+
+        @* CONTENT AREA *@
+        <div class="content-area flex-grow-1 p-4">
+            @if (stages.Count == 0)
+            {
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:60vh;" dir="rtl">
+                    <h1 class="fw-bold mb-2" style="color:#2E358F; font-size: 1.5rem;">אין תוכן זמין עדיין</h1>
+                    <p class="fw-semibold text-muted fs-5">התוכן יתעדכן בקרוב </p>
+                </div>
+            }
+            else if (selectedStage != null)
+            {
+                <h1 class="fw-bold mb-4 text-end" style="font-size: 1.5rem;">@selectedStage.Name</h1>
+
+                @foreach (var unit in GetCurrentStageUnits())
+                {
+                    <button type="button"
+                            class="unit-card d-flex justify-content-between align-items-center mb-3 p-3 w-100 border-0"
+                            style="cursor:pointer"
+                            @onclick="() => GoToUnit(unit.Id)"
+                            aria-label="@($"{unit.Title} - {unit.SubTitle}")">
+
+                        @* צד ימין — תמונה + מידע *@
+                        <div class="d-flex align-items-center gap-3 unit-right">
+                            @if (!string.IsNullOrEmpty(unit.ImageUrl))
+                            {
+                                <img src="@($"{Nav.BaseUri}UploadedFiles/{unit.ImageUrl}")"
+                                     class="unit-img rounded-circle" alt="@unit.Title"/>
+                            }
+                            else
+                            {
+                                <img src="Images/NoImage.png"
+                                     class="unit-img rounded-circle" alt="@unit.Title"/>
+                            }
+                            <div class="text-end">
+                                <div class="fw-bold mb-1">@unit.Title</div>
+                                <div class="text-muted small mb-1">@unit.SubTitle</div>
+                                <div class="d-flex gap-2 justify-content-start align-items-center flex-wrap">
+                                    @if (unit.EstimatedMinutes > 0)
+                                    {
+                                        <span class="unit-time small text-muted d-flex align-items-center gap-1">
+                                            <img alt="" aria-hidden="true" src="Images/Time.png" style="width:24px; height:24px;"/>@unit.EstimatedMinutes דק'
+                                        </span>
+                                    }
+                                    @if (unit.IsMandatory)
+                                    {
+                                        <span class="badge badge-mandatory">חובה</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                        @* צד שמאל — סטטוס *@
+                        <div class="unit-status text-center">
+                            @{
+                                var (label, cssClass) = GetStatusDisplay(unit.Status);
+                            }
+                            @if (cssClass == "status-progress")
+                            {
+                                <div class="d-flex align-items-center gap-1 justify-content-center">
+                                    <img src="@($"{Nav.BaseUri}Images/Progress-Photoroom.png")"
+                                         class="status-progress-img" alt="בתהליך"/>
+                                    <span class="status-label @cssClass">@label</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="status-label @cssClass">@label</span>
+                            }
+                        </div>
+
+                    </button>
+                }
+            }
+        </div>
+
+    </div>
+}
+
+@code {
+    [CascadingParameter] private User user { get; set; }
+
+    [SupplyParameterFromQuery(Name = "preview")]
+    public bool Preview { get; set; }
+
+    void GoToUnit(int unitId)
+    {
+        // מצא את היחידה הבאה ברשימה
+        var allUnits = GetCurrentStageUnits();
+        int currentIndex = allUnits.FindIndex(u => u.Id == unitId);
+        int nextUnitId = (currentIndex >= 0 && currentIndex < allUnits.Count - 1)
+            ? allUnits[currentIndex + 1].Id
+            : 0;
+
+        string url = Preview
+            ? $"Unit/{unitId}?from=editor&next={nextUnitId}"
+            : $"Unit/{unitId}?next={nextUnitId}";
+
+        Nav.NavigateTo(url);
+    }
+
+    int progressPercent = 0;
+    int selectedStageId = 0;
+
+    List<StageWithUnitsDto> stages = new();
+    StageWithUnitsDto selectedStage => stages.FirstOrDefault(s => s.Id == selectedStageId);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (user == null) return;
+
+        string endpoint = Preview
+            ? "api/Learning/stages-with-units-preview"
+            : "api/Learning/stages-with-units";
+
+        var res = await Http.GetAsync(endpoint);
+        if (res.IsSuccessStatusCode)
+        {
+            stages = await res.Content.ReadFromJsonAsync<List<StageWithUnitsDto>>() ?? new();
+            if (stages.Count > 0)
+                selectedStageId = stages[0].Id;
+
+            // חישוב progress bar
+            var allUnits = stages.SelectMany(s => s.Units).ToList();
+            int total = allUnits.Count;
+            int done = allUnits.Count(u => u.Status == "done");
+            progressPercent = total > 0 ? (int)((double)done / total * 100) : 0;
+        }
+    }
+
+    void SelectStage(int stageId) => selectedStageId = stageId;
+
+    List<LearningUnitDto> GetCurrentStageUnits()
+        => selectedStage?.Units ?? new List<LearningUnitDto>();
+
+    bool IsStageCompleted(int stageId)
+    {
+        var stage = stages.FirstOrDefault(s => s.Id == stageId);
+        return stage != null && stage.Units.All(u => u.Status == "done");
+    }
+
+    (string label, string cssClass) GetStatusDisplay(string status) => status switch
+    {
+        "done" => ("✅ סיימתי", "status-done"),
+        "in_progress" => (" בתהליך", "status-progress"),
+        _ => ("לא התחלתי", "status-not-started"),
+    };
+
+    void ContinueFromLastUnit()
+    {
+        var allUnits = stages.SelectMany(s => s.Units).ToList();
+        var target = allUnits.FirstOrDefault(u => u.Status == "in_progress");
+        if (target == null)
+            target = allUnits.FirstOrDefault(u => u.Status == "not_started");
+        if (target != null)
+            GoToUnit(target.Id);
+    }
+}

@@ -1,0 +1,1799 @@
+@attribute [Authorize(Roles = Roles.Admin)]
+@attribute [Authorize(Policy = "VerifiedUser")]
+@page "/CreateUnitPage"
+@page "/CreateUnitPage/{UnitId:int}"
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<div class="d-flex justify-content-between align-items-center px-4 py-3" dir="rtl"
+     style="position: sticky; top: 0; z-index: 100; background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.08);">
+    <button class="btn btn-primary rounded-pill px-4" @onclick="GoBack" style="width: 150px;height: 40px;">→ חזרה
+        למאגר
+    </button>
+    <div class="d-flex gap-3">
+        <button class="btn btn-primary rounded-pill px-4" @onclick="SaveDraft">שמירה כטיוטה</button>
+        <button class="btn rounded-pill px-4 d-flex align-items-center gap-2"
+                style="background:#2E358F; color:white; border:none; padding-top:10px; padding-bottom:10px; border-radius:50px !important; height:42px; width: 210px; overflow:hidden;"
+                @onclick="PreviewInNewTab">
+            תצוגה מקדימה
+            <img src="@($"{Nav.BaseUri}Images/whiteeye.png")"
+                 style="width:60px; height:60px; flex-shrink:0; margin-bottom:-14px; margin-top:-10px;"/>
+        </button>
+        <button class="btn rounded-pill px-4" style="background:#2E358F; color:white; border:none;"
+                @onclick="PublishWithValidation">
+            פרסום לעובדים
+        </button>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(msg))
+{
+    <div style="position: sticky; top: 76px; z-index: 99;">
+        @if (isError)
+        {
+            <div class="alert alert-danger mx-4 text-end mb-0">@msg</div>
+        }
+        else
+        {
+            <div class="alert alert-success mx-4 text-end mb-0">@msg</div>
+        }
+    </div>
+}
+
+<div class="px-4 pb-4" dir="rtl">
+    <h1 class="visually-hidden">עורך יחידת למידה</h1>
+    <h2 class="fw-bold mb-2" style="font-size: 1rem;">פרטים כלליים</h2>
+    <div class="p-4 mb-3" style="background:#FEF5ED; border:1px solid black; border-radius:12px;">
+        <div class="row g-3">
+
+            <div class="col">
+                <label class="form-label">כותרת היחידה (חובה)*</label>
+                <input class="form-control text-end" @bind="dto.Title" placeholder="כותרת היחידה"/>
+            </div>
+
+            <div class="col">
+                <label class="form-label">תת-כותרת</label>
+                <input class="form-control text-end" @bind="dto.SubTitle" placeholder="תת כותרת"/>
+            </div>
+
+            <div class="col" style="position:relative;" @onfocusout="CloseStageDropdown" tabindex="-1">
+                <label class="form-label" id="stage-label">שלב(חובה)*</label>
+                <button type="button"
+                        class="form-select w-100 text-end border"
+                        style="cursor:pointer; user-select:none; background:white;"
+                        @onclick="ToggleStageDropdown"
+                        aria-haspopup="listbox"
+                        aria-expanded="@showStageDropdown.ToString().ToLower()"
+                        aria-labelledby="stage-label">
+                    @(dto.StageId > 0 ? stages.FirstOrDefault(s => s.Id == dto.StageId)?.Name ?? "בחר שלב" : "בחר שלב")
+                </button>
+                @if (showStageDropdown)
+                {
+                    <div role="listbox"
+                         style="position:absolute; top:100%; right:4%; left:4%; background:white; border:1px solid black; z-index:999; box-shadow:0 4px 12px rgba(0,0,0,0.15); overflow:hidden;">
+                        <button type="button" class="stage-dropdown-item w-100 border-0 text-end" role="option"
+                                @onclick="() => SelectStage(0)">בחר שלב</button>
+                        @foreach (var stage in stages)
+                        {
+                            var s = stage;
+                            <button type="button" class="stage-dropdown-item w-100 border-0 text-end" role="option"
+                                    @onclick="() => SelectStage(s.Id)">@s.Name</button>
+                        }
+                        <button type="button" class="stage-dropdown-item w-100 border-0"
+                                style="display:flex; align-items:center; gap:8px; border-top:1px solid #eee !important;"
+                                @onclick="OpenStagesFromDropdown">
+                            <span>עריכת שלבים</span>
+                            <img src="@($"{Nav.BaseUri}Images/Pencil.png")"
+                                 alt=""
+                                 aria-hidden="true"
+                                 style="width:40px; height:40px;"/>
+                        </button>
+                    </div>
+                }
+            </div>
+
+            <div class="col">
+                <label class="form-label">זמן למידה משוער(חובה)*</label>
+                <select class="form-select" @bind="dto.EstimatedMinutes">
+                    <option value="0">בחר זמן</option>
+                    <option value="5">5 דק'</option>
+                    <option value="10">10 דק'</option>
+                    <option value="15">15 דק'</option>
+                </select>
+            </div>
+            <div class="col">
+                <label class="form-label">חובה / רשות </label>
+                <select class="form-select"
+                        value="@(dto.IsMandatory ? "true" : "false")"
+                        @onchange="OnMandatoryChanged">
+                    <option value="true">חובה</option>
+                    <option value="false">רשות</option>
+                </select>
+            </div>
+
+        </div>
+    </div>
+
+    @* ===== אקורדיון תוכן היחידה ===== *@
+    <div class="mb-3" style="border:1px solid black; border-radius:12px; overflow:hidden;">
+        <button type="button"
+                class="d-flex justify-content-between align-items-center px-3 py-2 w-100 border-0"
+                style="cursor:pointer; background:#FEF5ED;"
+                @onclick="ToggleUnitContent" dir="rtl"
+                aria-expanded="@showUnitContent.ToString().ToLower()">
+            <div class="text-end">
+                <span class="fw-bold d-block">תוכן היחידה</span>
+                @if (showUnitContent)
+                {
+                    <small class="text-muted">כאן מזינים את מטרת היחידה ומתי העובד ישתמש בידע הנלמד.</small>
+                }
+            </div>
+            <img src="@($"{Nav.BaseUri}Images/arrowup.png")"
+                 alt=""
+                 aria-hidden="true"
+                 style="width:46px; height:46px; transform:@(showUnitContent ? "rotate(0deg)" : "rotate(180deg)"); transition:transform 0.2s;"/>
+        </button>
+
+        @if (showUnitContent)
+        {
+            <div class="d-flex flex-column gap-3 p-3" style="background:#FEF5ED;">
+
+
+                <div>
+                    <label class="form-label fw-bold">מטרת היחידה (חובה)*</label>
+                    <textarea class="form-control text-end" rows="3"
+                              placeholder="מה העובד ידע לעשות בסוף היחידה?"
+                              value="@dto.Purpose"
+                              @oninput="e => dto.Purpose = e.Value.ToString()"></textarea>
+                </div>
+
+                <div>
+                    <label class="form-label fw-bold">מתי משתמשים?</label>
+                    <textarea class="form-control text-end" rows="3"
+                              placeholder="תיאור קצר של מתי העובד יתקל בצורך בתוכן של היחידה (לדוגמא בזמן פתיחת מנוי חדש)"
+                              value="@dto.WhenToUse"
+                              @oninput="e => dto.WhenToUse = e.Value.ToString()"></textarea>
+                </div>
+
+            </div>
+        }
+    </div>
+    
+    @* ===== אקורדיון ניהול שקופיות ===== *@
+    <div class="mb-3" style="border:1px solid black; border-radius:12px; overflow:hidden;">
+        <button type="button"
+                class="d-flex justify-content-between align-items-center px-3 py-2 w-100 border-0"
+                style="cursor:pointer; background:#FEF5ED;"
+                @onclick="ToggleSteps" dir="rtl"
+                aria-expanded="@showSteps.ToString().ToLower()">
+            <div class="text-end">
+                <span class="fw-bold d-block">ניהול שקופיות</span>
+                @if (showSteps)
+                {
+                    <small class="text-muted">כאן בונים את רצף השקופיות של היחידה, כולל כותרת, טקסט ותמונה לכל שקופית.</small>
+                }
+            </div>
+            <img src="@($"{Nav.BaseUri}Images/arrowup.png")"
+                 alt=""
+                 aria-hidden="true"
+                 style="width:46px; height:46px; transform:@(showSteps ? "rotate(0deg)" : "rotate(180deg)"); transition:transform 0.2s;"/>
+        </button>
+
+        @if (showSteps)
+        {
+            <div class="card-body p-3" dir="rtl" style="background:#FEF5ED;">
+                <div class="d-flex gap-3" style="min-height:320px;">
+
+                    @* צד ימין — רשימת שקפים *@
+                    <div style="width:260px; flex-shrink:0; direction: ltr;">
+                        <div style="max-height:300px; overflow-y:auto;">
+                           @for (int i = 0; i < steps.Count; i++)
+                            {
+                                var step = steps[i];
+                                var idx = i;
+                                <div class="d-flex align-items-center gap-2 mb-2 px-2 py-2"
+                                     style="background:@(selectedStepIndex == idx ? "white" : "#f9f9f9"); border-radius:8px; border:1px solid @(selectedStepIndex == idx ? "#FCBF8C" : "#eee"); cursor:grab; direction: rtl"
+                                     draggable="true"
+                                     @ondragstart="() => OnDragStartStep(idx)"
+                                     @ondragover:preventDefault="true"
+                                     @ondrop="() => OnDropStep(idx)">
+                                    <span style="color:#aaa; font-size:12px;" aria-hidden="true">⠿</span>
+                                    <button type="button"
+                                            class="flex-grow-1 text-end small fw-semibold border-0 bg-transparent"
+                                            style="direction: rtl;"
+                                            @onclick="() => SelectStep(idx)"
+                                            aria-pressed="@(selectedStepIndex == idx ? "true" : "false")">
+                                        שקף @(idx + 1): @step.Title
+                                    </button>
+                                    <button class="btn btn-sm text-danger p-0"
+                                            @onclick:stopPropagation="true"
+                                            @onclick="() => DeleteStep(idx)"
+                                            aria-label="@($"מחק שקף {idx + 1}")">
+                                        <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                             alt=""
+                                             aria-hidden="true"
+                                             style="width:24px; height:24px;"/>
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                        <button class="btn btn-primary rounded-pill px-3 mt-2 w-100" @onclick="AddNewStep">
+                            + הוספת שקף חדש
+                        </button>
+                    </div>
+
+                    @* צד שמאל — עריכת השקף הנבחר *@
+                    @if (selectedStepIndex >= 0 && selectedStepIndex < steps.Count)
+                    {
+                        <div class="flex-grow-1 d-flex gap-4">
+
+                            @* כותרת + תוכן *@
+                            <div class="flex-grow-1">
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold small">כותרת השקופית</label>
+                                    <input class="form-control text-end"
+                                           placeholder="פתיחה"
+                                           value="@steps[selectedStepIndex].Title"
+                                           @oninput="e => steps[selectedStepIndex].Title = e.Value.ToString()"/>
+                                </div>
+                                <div>
+                                    <label class="form-label fw-bold small">טקסט השקופית</label>
+                                    <div id="quill_editor" style="height:200px; background:white; direction:rtl;"></div>
+                                </div>
+                            </div>
+
+                            @* תמונה + עריכה *@
+                            <div style="width:220px; flex-shrink:0;">
+                                <label class="form-label fw-bold small text-end d-block">תמונה מייצגת
+                                    לשקופית</label>
+                                @if (!string.IsNullOrEmpty(steps[selectedStepIndex].ImageUrl))
+                                {
+                                    <img src="@($"{Nav.BaseUri}UploadedFiles/{steps[selectedStepIndex].ImageUrl}")"
+                                         style="width:160px; height:160px; object-fit:cover; border-radius:12px; border:2px dashed #ccc;"/>
+                                }
+                                else
+                                {
+                                    <label id="step-image-drop"
+                                           style="cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; width:160px; height:160px; border:2px dashed #ccc; border-radius:12px; background:white; text-align:center; padding:16px; gap:8px;">
+                                        <img src="@($"{Nav.BaseUri}Images/Cloud.png")"
+                                             style="width:60px; height:60px;"/>
+                                        <span class="text-muted small">תמונה מייצגת</span>
+                                        <span class="text-muted small">גרור קבצים לכאן או לחץ להעלאה</span>
+                                        <InputFile OnChange="UploadStepImage" accept="image/*" style="display:none;"/>
+                                    </label>
+                                }
+                                @if (!string.IsNullOrEmpty(steps[selectedStepIndex].ImageUrl))
+                                {
+                                    <button
+                                        class="btn btn-sm p-0 border-0 bg-transparent d-flex align-items-center gap-1"
+                                        @onclick="DeleteStepImage">
+                                        <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                             style="width:20px; height:20px;"/>
+                                        <span class="small text-danger">מחיקת תמונה</span>
+                                    </button> //זה של שקופית
+                                }
+                                @if (!string.IsNullOrEmpty(stepImageMsg))
+                                {
+                                    <small class="text-danger">@stepImageMsg</small>
+                                }
+                            </div>
+
+                        </div>
+                    }
+
+                </div>
+
+            </div>
+        }
+    </div>
+    
+    @* ===== אקורדיון תמונה מייצגת ===== *@
+    <div class="mb-3" style="border:1px solid black; border-radius:12px; overflow:hidden;">
+        <button type="button"
+                class="d-flex justify-content-between align-items-center px-3 py-2 w-100 border-0"
+                style="cursor:pointer; background:#FEF5ED;"
+                @onclick="ToggleUnitImage" dir="rtl"
+                aria-expanded="@showUnitImage.ToString().ToLower()">
+            <div class="text-end">
+                <span class="fw-bold d-block">תמונה מייצגת ליחידה</span>
+                @if (showUnitImage)
+                {
+                    <small class="text-muted">כאן מעלים תמונה שתייצג את היחידה במסך הלמידה.</small>
+                }
+            </div>
+            <img src="@($"{Nav.BaseUri}Images/arrowup.png")"
+                 alt=""
+                 aria-hidden="true"
+                 style="width:46px; height:46px; transform:@(showUnitImage ? "rotate(0deg)" : "rotate(180deg)"); transition:transform 0.2s;"/>
+        </button>
+
+        @if (showUnitImage)
+        {
+            <div class="card-body" dir="rtl" style="background:#FEF5ED; padding:20px;">
+                <div class="d-flex justify-content-center">
+
+                    @if (!string.IsNullOrEmpty(dto.ImageUrl))
+                    {
+                        <div class="d-flex flex-column align-items-center gap-2">
+                            <img src="@($"{Nav.BaseUri}UploadedFiles/{dto.ImageUrl}")"
+                                 style="width:200px; height:200px; object-fit:cover; border-radius:12px; border:2px dashed #ccc;"/>
+                            <button class="btn btn-sm p-0 border-0 bg-transparent d-flex align-items-center gap-1"
+                                    @onclick="DeleteUnitImage">
+                                <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                     style="width:20px; height:20px;"/>
+                                <span class="small text-danger">מחיקת תמונה</span>
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <label id="unit-image-drop"
+                               style="cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; width:260px; height:180px; border:2px dashed #ccc; border-radius:12px; background:white; text-align:center; padding:16px; gap:8px;">
+                            <img src="@($"{Nav.BaseUri}Images/Cloud.png")"
+                                 style="width:60px; height:60px;"/>
+                            <span class="text-muted small">תמונה מייצגת</span>
+                            <span class="text-muted small">גרור קבצים לכאן או לחץ להעלאה</span>
+                            <InputFile OnChange="UploadUnitImage" accept="image/*" style="display:none;"/>
+                        </label>
+                    }
+
+                </div>
+                @if (!string.IsNullOrEmpty(imageMsg))
+                {
+                    <small class="text-danger d-block mt-2 text-center">@imageMsg</small>
+                }
+            </div>
+        }
+    </div>
+    @* ===== אקורדיון מדיה וקבצים ===== *@
+    <div class="mb-3" style="border:1px solid black; border-radius:12px; overflow:hidden;">
+        <button type="button"
+                class="d-flex justify-content-between align-items-center px-3 py-2 w-100 border-0"
+                style="cursor:pointer; background:#FEF5ED;"
+                @onclick="ToggleMedia" dir="rtl"
+                aria-expanded="@showMedia.ToString().ToLower()">
+            <div class="text-end">
+                <span class="fw-bold d-block">מדיה וקבצים תומכים</span>
+                @if (showMedia)
+                {
+                    <small class="text-muted">כאן תוכלו לשלב אמצעים ויזואליים, סרטונים, קבצי PDF או WORD כדי לאפשר למידה פעילה, עשירה וברורה ככל האפשר.</small>
+                }
+            </div>
+            <img src="@($"{Nav.BaseUri}Images/arrowup.png")"
+                 alt=""
+                 aria-hidden="true"
+                 style="width:46px; height:46px; transform:@(showMedia ? "rotate(0deg)" : "rotate(180deg)"); transition:transform 0.2s;"/>
+        </button>
+
+        @if (showMedia)
+        {
+            <div class="card-body" dir="rtl" style="background:#FEF5ED;">
+                <div class="d-flex flex-column gap-4">
+                    @* קישור סרטון *@
+                    <div>
+                        <label class="form-label fw-bold">קישור לסרטון Vimeo/Youtube</label>
+                        <input class="form-control text-end"
+                               placeholder="https://www.youtube.com/watch?v="
+                               @bind="dto.VideoUrl"/>
+                        @if (!string.IsNullOrEmpty(dto.VideoUrl))
+                        {
+                            <small class="text-success mt-1 d-block">✔ קישור נשמר</small>
+                        }
+
+                        <label class="form-label fw-bold mt-3">תיאור הסרטון</label>
+                        <textarea class="form-control text-end" rows="3"
+                                  placeholder="תיאור קצר של תוכן הסרטון"
+                                  value="@dto.VideoDescription"
+                                  @oninput="e => dto.VideoDescription = e.Value.ToString()"></textarea>
+                    </div>
+
+                    @* קובץ מצורף *@
+                    <div>
+                        <label class="form-label fw-bold">קובץ מצורף (PDF/Word) — עד 500KB</label>
+                        @if (!string.IsNullOrEmpty(dto.FileUrl))
+                        {
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="text-success">📎 @dto.FileUrl</span>
+                                <button class="btn btn-sm p-0 border-0 bg-transparent d-flex align-items-center gap-1"
+                                        @onclick="DeleteFile">
+                                    <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                         style="width:20px; height:20px;"/>
+                                    <span class="small text-danger">מחיקת קובץ</span>
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <label id="file-drop"
+                                   style="cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; width:260px; height:130px; border:2px dashed #ccc; border-radius:12px; background:white; text-align:center; padding:16px; gap:8px;">
+                                <img src="@($"{Nav.BaseUri}Images/FileIcon.png")"
+                                     style="width:40px; height:40px;"/>
+                                <span class="text-muted small">העלאת קובץ</span>
+                                <InputFile OnChange="UploadAttachment" accept=".pdf,.doc,.docx" style="display:none;"/>
+                            </label>
+                        }
+                        @if (!string.IsNullOrEmpty(fileMsg))
+                        {
+                            <small class="text-danger d-block mt-1">@fileMsg</small>
+                        }
+
+                        <label class="form-label fw-bold mt-3">תיאור הקובץ</label>
+                        <textarea class="form-control text-end" rows="3"
+                                  placeholder="תיאור קצר של תוכן הקובץ"
+                                  value="@dto.FileDescription"
+                                  @oninput="e => dto.FileDescription = e.Value.ToString()"></textarea>
+                    </div>
+
+                </div>
+            </div>
+        }
+    </div>
+
+    @* ===== אקורדיון בדיקת הבנה ותרגול ===== *@
+    <div class="mb-3" style="border:1px solid black; border-radius:12px; overflow:hidden;">
+        <button type="button"
+                class="d-flex justify-content-between align-items-center px-3 py-2 w-100 border-0"
+                style="cursor:pointer; background:#FEF5ED;"
+                @onclick="ToggleQuiz" dir="rtl"
+                aria-expanded="@showQuiz.ToString().ToLower()">
+            <div class="text-end">
+                <span class="fw-bold d-block">בדיקת הבנה ותרגול</span>
+                @if (showQuiz)
+                {
+                    <small class="text-muted">כאן מוסיפים שאלות ותשובות לתרגול, מגדירים את סוג הבוחן, סף המעבר, חסימת מעבר לשלב הבא, ומשוב ללומדים לאחר המענה.</small>
+                }
+            </div>
+            <img src="@($"{Nav.BaseUri}Images/arrowup.png")"
+                 alt=""
+                 aria-hidden="true"
+                 style="width:46px; height:46px; transform:@(showQuiz ? "rotate(0deg)" : "rotate(180deg)"); transition:transform 0.2s;"/>
+        </button>
+
+        @if (showQuiz)
+        {
+            <div dir="rtl" style="padding:16px; overflow:hidden; background:#FEF5ED;">
+                <div class="d-flex gap-3 align-items-start">
+
+                    @* עמודה 1 (ימין) — שאלות ותשובות *@
+                    <div style="flex:1; min-width:0; order:3;">
+                        <strong>שאלות ותשובות (FAQ)</strong>
+                        <h4 class="form-label small mt-2 d-block">כאן תוכלו ליצור בדיקות הבנה ותרגול כדי לבדוק את הידע
+                            של העובד לאחר ביצוע היחידה.</h4>
+                        <div class="custom-scroll" style="max-height:220px; overflow-y:auto; direction:ltr;">
+                            @if (quiz.Questions.Count > 0)
+                            {
+                                @for (int i = 0; i < quiz.Questions.Count; i++)
+                                {
+                                    var q = quiz.Questions[i];
+                                    var idx = i;
+                                    <div class="d-flex align-items-center gap-2 mb-2 p-2"
+                                         style="background:#f9f9f9; border-radius:8px; border:1px solid #eee; direction: rtl;">
+                                        <span class="text-muted small">שאלה @(i + 1):</span>
+                                        <span class="text-end"
+                                              style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:50px;">@q.QuestionText</span>
+                                        <div class="d-flex align-items-center gap-0 ms-auto">
+                                            <span class="badge bg-secondary">@(q.QuestionType == "yesno" ? "כן/לא" : "אמריקאית")</span>
+                                            <button class="btn btn-sm p-0 border-0 bg-transparent"
+                                                    @onclick="() => EditQuestion(idx)">
+                                                <img src="@($"{Nav.BaseUri}Images/Pencil.png")"
+                                                     style="width:24px; height:24px;"/>
+                                            </button>
+                                            <button class="btn btn-sm p-0 border-0 bg-transparent"
+                                                    @onclick="() => quiz.Questions.RemoveAt(idx)">
+                                                <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                                     style="width:24px; height:24px;"/>
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            <div class="mt-3 mb-2">
+                                <button class="btn w-100 fw-bold py-2 d-flex align-items-center justify-content-center gap-2"
+                                        style="background:#2E358F; color:white; border:none; border-radius:50px; font-size:1.05rem; box-shadow:0 4px 12px rgba(46,53,143,0.35);"
+                                        @onclick="OpenQuizModal">
+                                    <span style="font-size:1.3rem; line-height:1;">＋</span>
+                                    הוספת שאלה חדשה
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+
+                    @* עמודה 2 — הגדרות הערכה + משובים *@
+                    <div style="flex:1; min-width:0; order:4;">
+                        <label class="form-label fw-bold">הגדרות הערכה ומשוב</label>
+                        <label class="form-label fw-bold small mt-2 d-block">משוב מסכם למי שעבר בהצלחה</label>
+                        <textarea class="form-control text-end" rows="4"
+                                  placeholder="הזן משוב מסכם שיוצג בסיום התרגול"
+                                  value="@quiz.FeedbackTextSuccess"
+                                  @oninput="e => quiz.FeedbackTextSuccess = e.Value.ToString()"></textarea>
+                    </div>
+
+                    @* עמודה 2ב — משוב נכשל *@
+                    <div style="flex:1; min-width:0; order:5;">
+                        <label class="form-label fw-bold">&nbsp;</label>
+                        <label class="form-label fw-bold small mt-2 d-block">משוב מסכם למי שנכשל</label>
+                        <textarea class="form-control text-end" rows="4"
+                                  placeholder="הזן משוב מסכם שיוצג בסיום התרגול"
+                                  value="@quiz.FeedbackTextFail"
+                                  @oninput="e => quiz.FeedbackTextFail = e.Value.ToString()"></textarea>
+                    </div>
+
+                    @* עמודה 3 — radio buttons + סף מעבר *@
+                    <div style="flex:0 0 200px; min-width:0; order:1;">
+                        <label class="form-label fw-bold">סוג בוחן</label>
+                        <div class="d-flex flex-column gap-2 mt-1">
+                            <label class="d-flex align-items-center gap-2">
+                                <input type="radio" name="quizType"
+                                       checked="@(quiz.QuizType == "knowledge")"
+                                       @onchange="SetKnowledge"/>
+                                בוחן בקיאות (ציון עובר)
+                            </label>
+                            <label class="d-flex align-items-center gap-2">
+                                <input type="radio" name="quizType"
+                                       checked="@(quiz.QuizType == "process")"
+                                       @onchange="SetProcess"/>
+                                תרגול תהליכי (חסימת שלב)
+                            </label>
+                            <div class="mt-2">
+                                <label class="form-label small mb-1">סף מעבר (%)</label>
+                                <input type="number" class="form-control form-control-sm"
+                                       min="0" max="100"
+                                       style="width:80px;"
+                                       value="@quiz.PassingScore"
+                                       @oninput="e => quiz.PassingScore = int.Parse(e.Value.ToString())"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* עמודה 4 (שמאל) — חסימת מעבר *@
+                    <div style="flex:1; min-width:0; order:2;"
+                         class="d-flex flex-column align-items-center justify-content-start pt-4">
+                        <label class="form-label fw-bold text-center small">חסימת מעבר ליחידה הבאה</label>
+                        <small class="text-muted text-center mt-1">אם מופעל, העובד ימשיך רק לאחר הצלחה</small>
+                        <div class="form-check form-switch mt-2">
+                            <input class="form-check-input" type="checkbox"
+                                   checked="@quiz.BlockNextUnit"
+                                   @onchange="e => quiz.BlockNextUnit = (bool)e.Value"/>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        }
+    </div>
+
+    @* ===== פופאפ שאלות ===== *@
+    @if (showQuizModal)
+    {
+        <div class="modal-backdrop-custom" @onclick="CloseQuizModal">
+            <div class="modal-box custom-scroll" style="width:680px; max-height:85vh; overflow-y:auto;"
+                 dir="rtl" @onclick:stopPropagation="true">
+
+                <h6 class="fw-bold mb-1">ניהול שאלות ובחנים</h6>
+                <p class="text-muted small mb-3">כאן ניתן להוסיף שאלות נפוצות או בדיקות הבנה עצמית שיופיעו בסוף היחידה
+                    עבור העובד</p>
+
+                <div class="p-3 mb-3" style="background:#fff8f0; border-radius:12px;">
+
+                    <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                        <div style="width:180px; flex-shrink:0;">
+                            <label class="form-label small fw-bold">סוג שאלה</label>
+                            <select class="form-select" @onchange="OnQuestionTypeChange">
+                                <option value="multiple" selected="@(currentQuestion.QuestionType == "multiple")">שאלה
+                                    אמריקאית
+                                </option>
+                                <option value="yesno" selected="@(currentQuestion.QuestionType == "yesno")">כן/לא
+                                </option>
+                            </select>
+                        </div>
+                        <div class="flex-grow-1">
+                            <label class="form-label small fw-bold">שאלה</label>
+                            <input class="form-control text-end"
+                                   placeholder="הזן את השאלה"
+                                   value="@currentQuestion.QuestionText"
+                                   @oninput="e => currentQuestion.QuestionText = e.Value.ToString()"/>
+                        </div>
+                    </div>
+
+                    @* תשובות — כן/לא *@
+                    @if (currentQuestion.QuestionType == "yesno")
+                    {
+                        @for (int i = 0; i < currentQuestion.Answers.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="d-flex align-items-center gap-3 mb-2" style="direction:rtl;">
+                                <input type="radio" name="yesno_correct"
+                                       checked="@currentQuestion.Answers[i].IsCorrect"
+                                       @onchange="() => SetCorrectAnswer(idx)"/>
+                                <span class="fw-semibold">@currentQuestion.Answers[i].AnswerText</span>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        @* הודעת הסבר — שאלה אמריקאית (אפשר לסמן כמה תשובות נכונות) *@
+                        <p class="text-muted small mb-2">סמנו את כל התשובות הנכונות (יותר מתשובה אחת אפשרית)</p>
+
+                        @* תשובות — אמריקאית *@
+                        @for (int i = 0; i < currentQuestion.Answers.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="d-flex align-items-center gap-2 justify-content-end mb-2">
+                                <input type="checkbox"
+                                       checked="@currentQuestion.Answers[i].IsCorrect"
+                                       @onchange="e => ToggleCorrectAnswer(idx, (bool)e.Value)"
+                                       aria-label="@($"סמן תשובה {i + 1} כנכונה")"/>
+                                <input class="form-control form-control-sm text-end"
+                                       placeholder="@($"תשובה {i + 1}")"
+                                       value="@currentQuestion.Answers[i].AnswerText"
+                                       @oninput="e => currentQuestion.Answers[idx].AnswerText = e.Value.ToString()"/>
+                                @if (currentQuestion.Answers.Count > 2)
+                                {
+                                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent"
+                                            @onclick="() => RemoveAnswer(idx)"
+                                            aria-label="@($"מחק תשובה {i + 1}")">
+                                        <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                             alt=""
+                                             aria-hidden="true"
+                                             style="width:20px; height:20px;"/>
+                                    </button>
+                                }
+                            </div>
+                        }
+                        @if (currentQuestion.Answers.Count < 4)
+                        {
+                            <button type="button" class="btn btn-sm rounded-pill px-3 mt-2"
+                                    style="background:#FCBF8C; color:#ffffff; border:none;"
+                                    @onclick="AddAnswer">
+                                + הוספת תשובה
+                            </button>
+                        }
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(quizMsg))
+                {
+                    <div class="alert alert-danger py-1 text-end small">@quizMsg</div>
+                }
+
+                <div class="d-flex gap-2 justify-content-between mt-3">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary rounded-pill px-4" @onclick="SaveQuestion">סיימתי</button>
+                        <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="CloseQuizModal">ביטול
+                        </button>
+                    </div>
+                    <button class="btn btn-primary rounded-pill px-4" @onclick="AddAnotherQuestion">+ הוספת שאלה חדשה
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+    @if (showStagesModal)
+    {
+        <div class="modal-backdrop-custom" @onclick="CloseModal">
+            <div class="modal-box" dir="rtl" @onclick:stopPropagation="true" style="width:650px;">
+                <h6 class="fw-bold mb-1">ניהול שלבים</h6>
+                <p class="text-muted small mb-3">כאן תוכלו לקבוע את תהליך ההכשרה והלמידה של העובד לפי שלבים</p>
+
+                <div class="stages-list mb-3">
+                    @for (int i = 0; i < stages.Count; i++)
+                    {
+                        var stage = stages[i];
+                        var num = i + 1;
+                        int currentIndex = i;
+
+                        <div class="stage-row d-flex align-items-center gap-2 mb-2"
+                             draggable="true"
+                             @ondragstart="() => OnDragStart(currentIndex)"
+                             @ondragover:preventDefault="true"
+                             @ondrop="() => OnDrop(currentIndex)">
+                            <span class="stage-num">@num.</span>
+                            @if (editingStageId == stage.Id)
+                            {
+                                <input class="form-control form-control-sm text-end flex-grow-1"
+                                       @bind="editingStageName"/>
+                                <button class="btn btn-sm btn-success" @onclick="() => SaveEditStage(stage.Id)">
+                                </button>
+                                <button class="btn btn-sm btn-secondary" @onclick="CancelEdit">✕</button>
+                            }
+                            else
+                            {
+                                <div class="stage-name-box flex-grow-1 text-end px-3 py-2">
+                                    <span>@stage.Name</span>
+                                    <span class="drag-handle ms-2">⠿</span>
+                                </div>
+                                <button class="btn btn-sm p-1" @onclick="() => StartEditStage(stage.Id, stage.Name)">
+                                    <img src="@($"{Nav.BaseUri}Images/Pencil.png")"
+                                         style="width:40px; height:40px;"/>
+                                </button>
+                                <button class="btn btn-sm p-1" @onclick="() => DeleteStage(stage.Id)">
+                                    <img src="@($"{Nav.BaseUri}Images/Trash.png")"
+                                         style="width:40px; height:40px;"/>
+                                </button>
+                            }
+                        </div>
+                    }
+
+                    @* שדה הוספת שלב חדש *@
+                    <div class="stage-row d-flex align-items-center gap-2 mb-2">
+                        <span class="stage-num">@(stages.Count + 1).</span>
+                        <input class="form-control form-control-sm text-end flex-grow-1"
+                               placeholder="הזן שם שלב"
+                               @bind="newStageName"/>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(stageMsg))
+                {
+                    <div class="alert alert-danger py-1 text-end small">@stageMsg</div>
+                }
+
+                <div class="d-flex gap-2 justify-content-start mt-3">
+                    <button class="btn btn-primary rounded-pill px-4" @onclick="SaveAndClose">סיימתי</button>
+                    <button class="btn btn-outline-secondary rounded-pill px-4" @onclick="CloseModal">ביטול</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int UnitId { get; set; }
+    [CascadingParameter] private User user { get; set; }
+
+    CreateUnitDto dto = new();
+    List<StageDto> stages = new();
+    string msg = "";
+    bool isError = false;
+    bool showStagesModal = false;
+    string newStageName = "";
+    string stageMsg = "";
+    int editingStageId = 0;
+    string editingStageName = "";
+    int dragFromIndex = -1;
+    bool showUnitContent = false;
+    bool showUnitImage = false;
+    string imageMsg = "";
+    const long MaxImageSize = 300 * 1024;
+    bool showMedia = false;
+    string fileMsg = "";
+    const long MaxFileSize = 500 * 1024; // 500KB
+    int dragFromStepIndex = -1;
+
+
+    // ===== Quiz =====
+    bool showQuiz = false;
+    bool showQuizModal = false;
+    string quizMsg = "";
+
+    int editingQuestionIndex = -1;
+
+    // ===== Steps =====
+    bool showSteps = false;
+    string stepMsg = "";
+    string stepImageMsg = "";
+    int selectedStepIndex = -1;
+
+    private bool _quillReady = false;
+    private int _lastRenderedIndex = -1;
+
+    bool showStageDropdown = false;
+
+
+    List<UnitStepDto> steps = new();
+    QuizDto quiz = new QuizDto();
+    QuizQuestionDto currentQuestion = new QuizQuestionDto();
+
+    void ToggleSteps()
+    {
+        showSteps = !showSteps;
+        if (showSteps)
+        {
+            if (steps.Count > 0 && selectedStepIndex < 0)
+            {
+                // יש שקופיות — בחר את הראשונה
+                selectedStepIndex = 0;
+            }
+            else if (steps.Count == 0 && UnitId > 0)
+            {
+                // אין שקופיות — צור שקף ריק אוטומטית
+                steps.Add(new UnitStepDto
+                {
+                    UnitId = UnitId,
+                    StepNumber = 1,
+                    Title = "",
+                    Content = "",
+                    ImageUrl = ""
+                });
+                selectedStepIndex = 0;
+            }
+        }
+    }
+
+    void ToggleQuiz() => showQuiz = !showQuiz;
+    void ToggleMedia() => showMedia = !showMedia;
+    void ToggleUnitContent() => showUnitContent = !showUnitContent;
+    void ToggleUnitImage() => showUnitImage = !showUnitImage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (user == null) return;
+
+        var res = await Http.GetAsync("api/Editor/stages");
+        if (res.IsSuccessStatusCode)
+            stages = await res.Content.ReadFromJsonAsync<List<StageDto>>() ?? new();
+
+        if (UnitId > 0)
+        {
+            var unitRes = await Http.GetAsync($"api/Editor/units/{UnitId}");
+            if (unitRes.IsSuccessStatusCode)
+                dto = await unitRes.Content.ReadFromJsonAsync<CreateUnitDto>() ?? new();
+
+            var quizRes = await Http.GetAsync($"api/Editor/quiz/{UnitId}");
+            if (quizRes.IsSuccessStatusCode)
+            {
+                string quizJson = await quizRes.Content.ReadAsStringAsync();
+                if (quizJson != "null" && !string.IsNullOrEmpty(quizJson))
+                {
+                    var loaded = System.Text.Json.JsonSerializer.Deserialize<QuizDto>(quizJson,
+                        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (loaded != null) quiz = loaded;
+                }
+            }
+
+            var stepsRes = await Http.GetAsync($"api/Editor/units/{UnitId}/steps");
+            if (stepsRes.IsSuccessStatusCode)
+                steps = await stepsRes.Content.ReadFromJsonAsync<List<UnitStepDto>>() ?? new();
+        }
+    }
+
+    async Task GoBack()
+    {
+        if (UnitId == 0)
+        {
+            if (!string.IsNullOrEmpty(dto.ImageUrl))
+                await Http.PostAsJsonAsync("api/Media/deleteImages", new List<string> { dto.ImageUrl });
+            if (!string.IsNullOrEmpty(dto.FileUrl))
+                await Http.PostAsJsonAsync("api/Media/deleteImages", new List<string> { dto.FileUrl });
+        }
+
+        Nav.NavigateTo("Editor");
+    }
+
+    void OnStageSelectChanged(ChangeEventArgs e)
+    {
+        string val = e.Value.ToString();
+
+        if (val == "-1")
+        {
+            dto.StageId = 0;
+            showStagesModal = true;
+        }
+        else
+        {
+            dto.StageId = int.Parse(val);
+        }
+    }
+
+    void CloseModal()
+    {
+        showStagesModal = false;
+        newStageName = "";
+        stageMsg = "";
+        editingStageId = 0;
+        dto.StageId = 0;
+    }
+
+    void StartEditStage(int id, string name)
+    {
+        editingStageId = id;
+        editingStageName = name;
+    }
+
+    void CancelEdit()
+    {
+        editingStageId = 0;
+        editingStageName = "";
+    }
+
+    async Task SaveEditStage(int id)
+    {
+        if (string.IsNullOrWhiteSpace(editingStageName)) return;
+        var res = await Http.PutAsJsonAsync($"api/Editor/stages/{id}",
+            new CreateStageDto { Name = editingStageName });
+        if (res.IsSuccessStatusCode)
+        {
+            var stage = stages.FirstOrDefault(s => s.Id == id);
+            if (stage != null) stage.Name = editingStageName;
+            editingStageId = 0;
+        }
+    }
+
+    async Task DeleteStage(int id)
+    {
+        var res = await Http.DeleteAsync($"api/Editor/stages/{id}");
+        if (res.IsSuccessStatusCode)
+            stages.RemoveAll(s => s.Id == id);
+    }
+
+    async Task SaveAndClose()
+    {
+        // שמירת שלב חדש אם יש
+        if (!string.IsNullOrWhiteSpace(newStageName))
+        {
+            var res = await Http.PostAsJsonAsync("api/Editor/stages",
+                new CreateStageDto { Name = newStageName });
+            if (res.IsSuccessStatusCode)
+            {
+                var newStage = await res.Content.ReadFromJsonAsync<StageDto>();
+                if (newStage != null) stages.Add(newStage);
+                newStageName = "";
+            }
+            else
+            {
+                stageMsg = "שגיאה בשמירת השלב";
+                return;
+            }
+        }
+
+        CloseModal();
+    }
+
+    void OnDragStart(int index)
+    {
+        dragFromIndex = index;
+    }
+
+    async Task OnDrop(int toIndex)
+    {
+        if (dragFromIndex == -1 || dragFromIndex == toIndex) return;
+
+        // החלפת מיקום ברשימה
+        var item = stages[dragFromIndex];
+        stages.RemoveAt(dragFromIndex);
+        stages.Insert(toIndex, item);
+        dragFromIndex = -1;
+
+        // עדכון OrderIndex בDB
+        for (int i = 0; i < stages.Count; i++)
+        {
+            await Http.PutAsJsonAsync($"api/Editor/stages/{stages[i].Id}/order",
+                new { OrderIndex = i });
+        }
+    }
+
+    async Task SaveDraft()
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            msg = "יש להזין כותרת";
+            isError = true;
+            return;
+        }
+
+        if (dto.StageId <= 0)
+        {
+            msg = "יש לבחור שלב";
+            isError = true;
+            return;
+        }
+
+        if (steps.Count == 0)
+        {
+            msg = "יש להוסיף לפחות שקופית אחת ליחידה";
+            isError = true;
+            return;
+        }
+
+        if (UnitId > 0)
+        {
+            var res = await Http.PutAsJsonAsync($"api/Editor/units/{UnitId}", dto);
+            if (res.IsSuccessStatusCode)
+            {
+                if (quiz.Questions.Count > 0)
+                {
+                    quiz.UnitId = UnitId;
+                    await Http.PostAsJsonAsync("api/Editor/quiz", quiz);
+                }
+
+                // שמירת שקופיות
+                foreach (var step in steps)
+                {
+                    var dto2 = new CreateStepDto
+                    {
+                        UnitId = UnitId,
+                        StepNumber = step.StepNumber,
+                        Title = step.Title,
+                        Content = step.Content,
+                        ImageUrl = step.ImageUrl
+                    };
+                    if (step.Id == 0)
+                    {
+                        var sRes = await Http.PostAsJsonAsync($"api/Editor/units/{UnitId}/steps", dto2);
+                        if (sRes.IsSuccessStatusCode)
+                            step.Id = await sRes.Content.ReadFromJsonAsync<int>();
+                    }
+                    else
+                    {
+                        await Http.PutAsJsonAsync($"api/Editor/steps/{step.Id}", dto2);
+                    }
+                }
+
+                msg = "עודכן בהצלחה!";
+                isError = false;
+                await Task.Delay(1000);
+                Nav.NavigateTo("Editor");
+            }
+            else
+            {
+                msg = await res.Content.ReadAsStringAsync();
+                isError = true;
+            }
+        }
+        else
+        {
+            // ===== יצירת יחידה חדשה =====
+            var res = await Http.PostAsJsonAsync("api/Editor/units", dto);
+            if (res.IsSuccessStatusCode)
+            {
+                // קבלת ה-ID של היחידה החדשה
+                int newId = await res.Content.ReadFromJsonAsync<int>();
+
+                // שמירת quiz אם יש שאלות
+                if (quiz.Questions.Count > 0)
+                {
+                    quiz.UnitId = newId;
+                    await Http.PostAsJsonAsync("api/Editor/quiz", quiz);
+                }
+
+                foreach (var step in steps)
+                {
+                    var dto2 = new CreateStepDto
+                    {
+                        UnitId = newId,
+                        StepNumber = step.StepNumber,
+                        Title = step.Title,
+                        Content = step.Content,
+                        ImageUrl = step.ImageUrl
+                    };
+                    var sRes = await Http.PostAsJsonAsync($"api/Editor/units/{newId}/steps", dto2);
+                    if (sRes.IsSuccessStatusCode)
+                        step.Id = await sRes.Content.ReadFromJsonAsync<int>();
+                }
+
+                msg = "נשמר בהצלחה!";
+                isError = false;
+                await Task.Delay(1000);
+                Nav.NavigateTo("Editor");
+            }
+            else
+            {
+                msg = await res.Content.ReadAsStringAsync();
+                isError = true;
+            }
+        }
+    }
+
+    async Task UploadUnitImage(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > MaxImageSize)
+        {
+            imageMsg = "התמונה גדולה מדי — מקסימום 300KB";
+            return;
+        }
+
+        var buffer = new byte[file.Size];
+        await file.OpenReadStream(MaxImageSize).ReadAsync(buffer);
+        var base64 = Convert.ToBase64String(buffer);
+
+        var res = await Http.PostAsJsonAsync("api/Media/upload", base64);
+        if (res.IsSuccessStatusCode)
+        {
+            dto.ImageUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            imageMsg = "";
+        }
+        else
+        {
+            imageMsg = "שגיאה בהעלאת התמונה";
+        }
+    }
+
+    async Task DeleteUnitImage()
+    {
+        if (!string.IsNullOrEmpty(dto.ImageUrl))
+        {
+            await Http.PostAsJsonAsync("api/Media/deleteImages",
+                new List<string> { dto.ImageUrl });
+            dto.ImageUrl = "";
+            imageMsg = "";
+        }
+    }
+
+    async Task UploadAttachment(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file.Size > MaxFileSize)
+        {
+            fileMsg = "הקובץ גדול מדי — מקסימום 500KB";
+            return;
+        }
+
+        var buffer = new byte[file.Size];
+        await file.OpenReadStream(MaxFileSize).ReadAsync(buffer);
+        var base64 = Convert.ToBase64String(buffer);
+
+        var res = await Http.PostAsJsonAsync("api/Media/upload-file",
+            new { Base64 = base64, FileName = file.Name });
+        if (res.IsSuccessStatusCode)
+        {
+            dto.FileUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            fileMsg = "";
+        }
+        else
+        {
+            fileMsg = "שגיאה בהעלאת הקובץ";
+        }
+    }
+
+    async Task DeleteFile()
+    {
+        if (!string.IsNullOrEmpty(dto.FileUrl))
+        {
+            await Http.PostAsJsonAsync("api/Media/deleteImages",
+                new List<string> { dto.FileUrl });
+            dto.FileUrl = "";
+            fileMsg = "";
+        }
+    }
+
+    // שתי פונקציות נפרדות לradio — פותר בעיית מרכאות בתוך Razor
+    void SetKnowledge(ChangeEventArgs e) => quiz.QuizType = "knowledge";
+    void SetProcess(ChangeEventArgs e) => quiz.QuizType = "process";
+
+    void OpenQuizModal()
+    {
+        editingQuestionIndex = -1;
+        currentQuestion = CreateEmptyQuestion("multiple");
+        quizMsg = "";
+        showQuizModal = true;
+    }
+
+    void CloseQuizModal()
+    {
+        showQuizModal = false;
+        quizMsg = "";
+    }
+
+    void EditQuestion(int index)
+    {
+        editingQuestionIndex = index;
+        var q = quiz.Questions[index];
+        // יוצר עותק כדי שביטול לא ישנה את המקור
+        currentQuestion = new QuizQuestionDto
+        {
+            QuestionText = q.QuestionText,
+            QuestionType = q.QuestionType,
+            Answers = q.Answers.Select(a => new QuizAnswerDto
+            {
+                AnswerText = a.AnswerText,
+                IsCorrect = a.IsCorrect
+            }).ToList()
+        };
+        showQuizModal = true;
+    }
+
+    void OnQuestionTypeChange(ChangeEventArgs e)
+    {
+        string type = e.Value.ToString();
+        currentQuestion.QuestionType = type;
+        // איפוס התשובות לפי הסוג החדש
+        currentQuestion.Answers = CreateEmptyQuestion(type).Answers;
+    }
+
+    QuizQuestionDto CreateEmptyQuestion(string type)
+    {
+        var q = new QuizQuestionDto { QuestionType = type };
+        if (type == "yesno")
+        {
+            q.Answers = new List<QuizAnswerDto>
+            {
+                new QuizAnswerDto { AnswerText = "כן", IsCorrect = true },
+                new QuizAnswerDto { AnswerText = "לא", IsCorrect = false }
+            };
+        }
+        else
+        {
+            // אמריקאית — 2 תשובות ריקות, אף אחת לא מסומנת (אפשר לסמן כמה נכונות)
+            q.Answers = new List<QuizAnswerDto>
+            {
+                new QuizAnswerDto { AnswerText = "", IsCorrect = false },
+                new QuizAnswerDto { AnswerText = "", IsCorrect = false }
+            };
+        }
+
+        return q;
+    }
+    
+    void AddAnswer()
+    {
+        if (currentQuestion.Answers.Count < 4) // מקסימום 4 תשובות
+        {
+            currentQuestion.Answers.Add(new QuizAnswerDto { AnswerText = "", IsCorrect = false });
+        }
+    }
+
+    void RemoveAnswer(int index)
+    {
+        if (currentQuestion.Answers.Count > 2) // מינימום 2 תשובות
+        {
+            bool wasCorrect = currentQuestion.Answers[index].IsCorrect;
+            currentQuestion.Answers.RemoveAt(index);
+            // אם מחקנו את התשובה הנכונה, סמן את הראשונה
+            if (wasCorrect && currentQuestion.Answers.Count > 0)
+                currentQuestion.Answers[0].IsCorrect = true;
+        }
+    }
+
+    void SetCorrectAnswer(int index)
+    {
+        // מבטל את כל הסימונים ומסמן רק את הנבחר
+        for (int i = 0; i < currentQuestion.Answers.Count; i++)
+            currentQuestion.Answers[i].IsCorrect = (i == index);
+    }
+
+    void ToggleCorrectAnswer(int index, bool isChecked)
+    {
+        // עבור רב ברירה — כל תשובה יכולה להיות נכונה בנפרד
+        currentQuestion.Answers[index].IsCorrect = isChecked;
+    }
+
+    void SaveQuestion()
+    {
+        if (string.IsNullOrWhiteSpace(currentQuestion.QuestionText))
+        {
+            quizMsg = "יש להזין את טקסט השאלה";
+            return;
+        }
+
+        // אימות תשובות — שאלה אמריקאית / רב ברירה
+        if (currentQuestion.QuestionType == "multiple" || currentQuestion.QuestionType == "multichoice")
+        {
+            int filled = currentQuestion.Answers.Count(a => !string.IsNullOrWhiteSpace(a.AnswerText));
+
+            // אם פחות מ-2 מלאות — הודעה כללית
+            if (filled < 2)
+            {
+                quizMsg = "יש להזין לפחות שתי תשובות לשאלה";
+                return;
+            }
+
+            // אם 2+ מלאות אבל יש ריקה (משתמש הוסיף תשובה ולא מילא) — הודעה ספציפית
+            int emptyIndex = currentQuestion.Answers.FindIndex(a => string.IsNullOrWhiteSpace(a.AnswerText));
+            if (emptyIndex >= 0)
+            {
+                quizMsg = "יש למלא את כל התשובות או למחוק אותן";
+                return;
+            }
+        }
+
+        // אימות שיש תשובה נכונה מסומנת
+        if (!currentQuestion.Answers.Any(a => a.IsCorrect))
+        {
+            quizMsg = "יש לסמן לפחות תשובה נכונה אחת";
+            return;
+        }
+
+        if (editingQuestionIndex >= 0)
+            quiz.Questions[editingQuestionIndex] = currentQuestion;
+        else
+            quiz.Questions.Add(currentQuestion);
+        CloseQuizModal();
+    }
+
+    void AddAnotherQuestion()
+    {
+        if (string.IsNullOrWhiteSpace(currentQuestion.QuestionText))
+        {
+            quizMsg = "יש להזין את טקסט השאלה קודם";
+            return;
+        }
+
+        // אימות תשובות — שאלה אמריקאית / רב ברירה
+        if (currentQuestion.QuestionType == "multiple" || currentQuestion.QuestionType == "multichoice")
+        {
+            int filled = currentQuestion.Answers.Count(a => !string.IsNullOrWhiteSpace(a.AnswerText));
+
+            // אם יש פחות מ-2 תשובות מלאות — הודעה כללית
+            if (filled < 2)
+            {
+                quizMsg = "יש להזין לפחות שתי תשובות לשאלה";
+                return;
+            }
+
+            // אם יש 2+ מלאות אבל יש תשובה ריקה (כלומר משתמש הוסיף תשובה ולא מילא) — הודעה ספציפית
+            int emptyIndex = currentQuestion.Answers.FindIndex(a => string.IsNullOrWhiteSpace(a.AnswerText));
+            if (emptyIndex >= 0)
+            {
+                quizMsg = $" {emptyIndex + 1} יש למלא את כל התשובות או למחוק אותן";
+                return;
+            }
+        }
+
+        // אימות שיש תשובה נכונה מסומנת
+        if (!currentQuestion.Answers.Any(a => a.IsCorrect))
+        {
+            quizMsg = currentQuestion.QuestionType == "multichoice"
+                ? "יש לסמן לפחות תשובה נכונה אחת"
+                : "יש לסמן תשובה נכונה";
+            return;
+        }
+
+        if (editingQuestionIndex >= 0)
+            quiz.Questions[editingQuestionIndex] = currentQuestion;
+        else
+            quiz.Questions.Add(currentQuestion);
+
+        // מאפס לשאלה חדשה בלי לסגור הפופאפ
+        editingQuestionIndex = -1;
+        currentQuestion = CreateEmptyQuestion("multiple");
+        quizMsg = "";
+    }
+
+
+    async Task DeleteStep(int index)
+    {
+        var step = steps[index];
+        if (step.Id > 0)
+        {
+            var res = await Http.DeleteAsync($"api/Editor/steps/{step.Id}");
+            if (!res.IsSuccessStatusCode) return;
+            if (!string.IsNullOrEmpty(step.ImageUrl))
+                await Http.PostAsJsonAsync("api/Media/deleteImages", new List<string> { step.ImageUrl });
+        }
+
+        steps.RemoveAt(index);
+        if (selectedStepIndex >= steps.Count)
+            selectedStepIndex = steps.Count - 1;
+    }
+
+    async Task UploadStepImage(InputFileChangeEventArgs e)
+    {
+        if (selectedStepIndex < 0) return;
+        var file = e.File;
+        if (file.Size > MaxImageSize)
+        {
+            stepImageMsg = "התמונה גדולה מדי — מקסימום 300KB";
+            return;
+        }
+
+        var buffer = new byte[file.Size];
+        await file.OpenReadStream(MaxImageSize).ReadAsync(buffer);
+        var base64 = Convert.ToBase64String(buffer);
+        var res = await Http.PostAsJsonAsync("api/Media/upload", base64);
+        if (res.IsSuccessStatusCode)
+        {
+            steps[selectedStepIndex].ImageUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            stepImageMsg = "";
+        }
+        else
+        {
+            stepImageMsg = "שגיאה בהעלאת התמונה";
+        }
+    }
+
+    async Task DeleteStepImage()
+    {
+        if (selectedStepIndex < 0) return;
+        var step = steps[selectedStepIndex];
+        if (!string.IsNullOrEmpty(step.ImageUrl))
+        {
+            await Http.PostAsJsonAsync("api/Media/deleteImages", new List<string> { step.ImageUrl });
+            step.ImageUrl = "";
+            stepImageMsg = "";
+        }
+    }
+
+    void SelectStep(int index)
+    {
+        selectedStepIndex = index;
+        stepMsg = "";
+        stepImageMsg = "";
+    }
+
+    void AddNewStep()
+    {
+        steps.Add(new UnitStepDto
+        {
+            UnitId = UnitId,
+            StepNumber = steps.Count + 1,
+            Title = "",
+            Content = "",
+            ImageUrl = ""
+        });
+        selectedStepIndex = steps.Count - 1;
+        stepMsg = "";
+        stepImageMsg = "";
+    }
+
+    async Task SaveCurrentStep()
+    {
+        if (selectedStepIndex < 0) return;
+        var step = steps[selectedStepIndex];
+
+        if (string.IsNullOrWhiteSpace(step.Title))
+        {
+            stepMsg = "יש להזין כותרת לשקופית";
+            return;
+        }
+
+        var dto2 = new CreateStepDto
+        {
+            UnitId = UnitId,
+            StepNumber = step.StepNumber,
+            Title = step.Title,
+            Content = step.Content,
+            ImageUrl = step.ImageUrl
+        };
+
+        if (step.Id == 0)
+        {
+            // שקף חדש — שמור לDB
+            var res = await Http.PostAsJsonAsync($"api/Editor/units/{UnitId}/steps", dto2);
+            if (res.IsSuccessStatusCode)
+            {
+                step.Id = await res.Content.ReadFromJsonAsync<int>();
+                stepMsg = "";
+            }
+            else
+            {
+                stepMsg = "שגיאה בשמירת השקופית";
+            }
+        }
+        else
+        {
+            // שקף קיים — עדכן בDB
+            var res = await Http.PutAsJsonAsync($"api/Editor/steps/{step.Id}", dto2);
+            if (res.IsSuccessStatusCode)
+                stepMsg = "";
+            else
+                stepMsg = "שגיאה בעדכון השקופית";
+        }
+    }
+
+    void PreviewUnit()
+    {
+        if (UnitId > 0)
+            Nav.NavigateTo("MyProjects?preview=true");
+    }
+
+    async Task PublishUnit()
+    {
+        if (UnitId == 0) return;
+
+        var res = await Http.PutAsJsonAsync($"api/Editor/units/{UnitId}/publish", new { });
+        if (res.IsSuccessStatusCode)
+        {
+            msg = "היחידה פורסמה בהצלחה!";
+            isError = false;
+        }
+        else
+        {
+            msg = "שגיאה בפרסום היחידה";
+            isError = true;
+        }
+    }
+
+    void OnMandatoryChanged(ChangeEventArgs e)
+    {
+        dto.IsMandatory = e.Value.ToString() == "true";
+    }
+
+    void OnDragStartStep(int index)
+    {
+        dragFromStepIndex = index;
+    }
+
+    async Task OnDropStep(int toIndex)
+    {
+        if (dragFromStepIndex == -1 || dragFromStepIndex == toIndex) return;
+
+        var item = steps[dragFromStepIndex];
+        steps.RemoveAt(dragFromStepIndex);
+        steps.Insert(toIndex, item);
+        dragFromStepIndex = -1;
+
+        // עדכון StepNumber לפי הסדר החדש
+        for (int i = 0; i < steps.Count; i++)
+        {
+            steps[i].StepNumber = i + 1;
+            if (steps[i].Id > 0)
+            {
+                var dto2 = new CreateStepDto
+                {
+                    UnitId = UnitId,
+                    StepNumber = i + 1,
+                    Title = steps[i].Title,
+                    Content = steps[i].Content,
+                    ImageUrl = steps[i].ImageUrl
+                };
+                await Http.PutAsJsonAsync($"api/Editor/steps/{steps[i].Id}", dto2);
+            }
+        }
+    }
+
+    async Task PreviewWithValidation()
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            msg = "יש להזין כותרת";
+            isError = true;
+            return;
+        }
+
+        if (dto.StageId <= 0)
+        {
+            msg = "יש לבחור שלב";
+            isError = true;
+            return;
+        }
+
+        // שמור קודם
+        await SaveDraftSilent();
+        if (isError) return;
+
+        Nav.NavigateTo($"Unit/{UnitId}?from=editor&next=0");
+    }
+
+    async Task PublishWithValidation()
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            msg = "יש להזין כותרת";
+            isError = true;
+            return;
+        }
+
+        if (dto.StageId <= 0)
+        {
+            msg = "יש לבחור שלב";
+            isError = true;
+            return;
+        }
+
+        if (steps.Count == 0)
+        {
+            msg = "יש להוסיף לפחות שקופית אחת ליחידה";
+            isError = true;
+            return;
+        }
+
+        await SaveDraftSilent();
+        if (isError) return;
+
+        await PublishUnit();
+    }
+
+    async Task SaveDraftSilent()
+    {
+        if (UnitId > 0)
+        {
+            var res = await Http.PutAsJsonAsync($"api/Editor/units/{UnitId}", dto);
+            if (!res.IsSuccessStatusCode)
+            {
+                isError = true;
+                return;
+            }
+        }
+        else
+        {
+            var res = await Http.PostAsJsonAsync("api/Editor/units", dto);
+            if (!res.IsSuccessStatusCode)
+            {
+                isError = true;
+                return;
+            }
+
+            UnitId = await res.Content.ReadFromJsonAsync<int>();
+        }
+
+        // שמירת quiz
+        if (quiz.Questions.Count > 0)
+        {
+            quiz.UnitId = UnitId;
+            await Http.PostAsJsonAsync("api/Editor/quiz", quiz);
+        }
+
+        // שמירת שקופיות — תמיד
+        foreach (var step in steps)
+        {
+            var dto2 = new CreateStepDto
+            {
+                UnitId = UnitId,
+                StepNumber = step.StepNumber,
+                Title = step.Title,
+                Content = step.Content,
+                ImageUrl = step.ImageUrl
+            };
+            if (step.Id == 0)
+            {
+                var sRes = await Http.PostAsJsonAsync($"api/Editor/units/{UnitId}/steps", dto2);
+                if (sRes.IsSuccessStatusCode)
+                    step.Id = await sRes.Content.ReadFromJsonAsync<int>();
+            }
+            else
+            {
+                await Http.PutAsJsonAsync($"api/Editor/steps/{step.Id}", dto2);
+            }
+        }
+
+        isError = false;
+    }
+
+    [Inject] IJSRuntime JS { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (showSteps && selectedStepIndex >= 0)
+        {
+            if (!_quillReady)
+            {
+                _quillReady = true;
+                _lastRenderedIndex = selectedStepIndex;
+                var dotNetRef = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("quillInterop.init", "quill_editor", dotNetRef);
+                await JS.InvokeVoidAsync("quillInterop.setContent", "quill_editor",
+                    steps[selectedStepIndex].Content);
+            }
+            else if (_lastRenderedIndex != selectedStepIndex)
+            {
+                _lastRenderedIndex = selectedStepIndex;
+                await JS.InvokeVoidAsync("quillInterop.setContent", "quill_editor",
+                    steps[selectedStepIndex].Content);
+            }
+        }
+        else if (!showSteps)
+        {
+            _quillReady = false;
+            _lastRenderedIndex = -1;
+        }
+
+        if (showUnitImage && string.IsNullOrEmpty(dto.ImageUrl))
+        {
+            var dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("setupImageDrop", "unit-image-drop", dotNetRef, "UploadUnitImageFromDrop");
+        }
+
+        if (showSteps && selectedStepIndex >= 0 && string.IsNullOrEmpty(steps[selectedStepIndex].ImageUrl))
+        {
+            var dotNetRef2 = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("setupImageDrop", "step-image-drop", dotNetRef2, "UploadStepImageFromDrop");
+        }
+
+        if (showMedia && string.IsNullOrEmpty(dto.FileUrl))
+        {
+            var dotNetRef3 = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("setupFileDrop", "file-drop", dotNetRef3, "UploadFileFromDrop");
+        }
+    }
+
+    [JSInvokable]
+    public void OnContentChanged(string html)
+    {
+        if (selectedStepIndex >= 0 && selectedStepIndex < steps.Count)
+            steps[selectedStepIndex].Content = html;
+    }
+
+    void ToggleStageDropdown() => showStageDropdown = !showStageDropdown;
+
+    async Task CloseStageDropdown()
+    {
+        // המתנה קצרה כדי שלחיצה על אופציה ב-dropdown תספיק להתבצע לפני סגירה
+        await Task.Delay(150);
+        showStageDropdown = false;
+        StateHasChanged();
+    }
+
+    void SelectStage(int id)
+    {
+        dto.StageId = id;
+        showStageDropdown = false;
+    }
+
+    void OpenStagesFromDropdown()
+    {
+        showStageDropdown = false;
+        dto.StageId = 0;
+        showStagesModal = true;
+    }
+
+    [JSInvokable]
+    public async Task UploadUnitImageFromDrop(string base64, string fileName)
+    {
+        var res = await Http.PostAsJsonAsync("api/Media/upload", base64);
+        if (res.IsSuccessStatusCode)
+        {
+            dto.ImageUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            imageMsg = "";
+            StateHasChanged();
+        }
+        else
+        {
+            imageMsg = "שגיאה בהעלאת התמונה";
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task UploadStepImageFromDrop(string base64, string fileName)
+    {
+        if (selectedStepIndex < 0) return;
+        var res = await Http.PostAsJsonAsync("api/Media/upload", base64);
+        if (res.IsSuccessStatusCode)
+        {
+            steps[selectedStepIndex].ImageUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            stepImageMsg = "";
+            StateHasChanged();
+        }
+        else
+        {
+            stepImageMsg = "שגיאה בהעלאת התמונה";
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task UploadFileFromDrop(string base64, string fileName)
+    {
+        var res = await Http.PostAsJsonAsync("api/Media/upload-file",
+            new { Base64 = base64, FileName = fileName });
+        if (res.IsSuccessStatusCode)
+        {
+            dto.FileUrl = (await res.Content.ReadAsStringAsync()).Trim('"');
+            fileMsg = "";
+            StateHasChanged();
+        }
+        else
+        {
+            fileMsg = "שגיאה בהעלאת הקובץ";
+            StateHasChanged();
+        }
+    }
+
+    async Task PreviewInNewTab()
+    {
+        if (string.IsNullOrWhiteSpace(dto.Title))
+        {
+            msg = "יש להזין כותרת";
+            isError = true;
+            return;
+        }
+
+        if (dto.StageId <= 0)
+        {
+            msg = "יש לבחור שלב";
+            isError = true;
+            return;
+        }
+
+        if (steps.Count == 0)
+        {
+            msg = "יש להוסיף לפחות שקופית אחת ליחידה";
+            isError = true;
+            return;
+        }
+
+        // שמור קודם
+        await SaveDraftSilent();
+        if (isError) return;
+
+        // פתח בחלון חדש
+        string url = $"{Nav.BaseUri}Unit/{UnitId}?from=editor&next=0";
+        await JS.InvokeVoidAsync("open", url, "_blank");
+    }
+}
+
