@@ -1,2 +1,270 @@
-# KotarRishon-LMS
-Full-stack employee onboarding and learning management system built with .NET 10, Blazor WebAssembly, ASP.NET Core Web API, and SQLite for the Kotar Rishon library network. Final-year project at HIT.
+
+# Kotar Rishon – Employee Onboarding & Learning Management System
+
+![.NET](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
+![C#](https://img.shields.io/badge/Language-C%23-239120)
+![Blazor](https://img.shields.io/badge/Blazor-WebAssembly-512BD4?logo=blazor)
+![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite)
+![Bootstrap](https://img.shields.io/badge/Bootstrap-7952B3?logo=bootstrap&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Completed-brightgreen)
+
+## 🌐 Live Demo
+
+[Launch the Application](https://projects.telem-hit.net/2026/KotarRishonLearn_BagratiNoa)
+
+## 📖 About the Project
+
+Kotar Rishon LMS is a full-stack web application designed to streamline employee onboarding, training, and organizational knowledge management for the Kotar Rishon public library network in Rishon LeZion, Israel.
+
+The system was developed as a final-year project for the B.A. in Learning Technologies at HIT – Holon Institute of Technology (2026), in collaboration with a real client organization.
+
+The platform provides a structured and consistent learning experience for new employees while enabling administrators and content editors to independently create, manage, update, and publish interactive learning materials without programming knowledge.
+
+## 🎯 Project Objectives
+
+- Standardize employee onboarding across library branches.
+- Reduce dependency on experienced employees during training.
+- Provide accessible and up-to-date organizational knowledge.
+- Support independent and self-paced learning.
+- Enable content editors to create and manage learning materials independently.
+- Track employee learning progress.
+
+## 🚀 Key Features
+
+### Employee Learning Portal
+
+- Structured onboarding and learning paths
+- Interactive learning units and presentations
+- Mandatory and optional learning units
+- Estimated learning duration
+- Embedded YouTube and Vimeo videos
+- PDF and Word document integration
+- Interactive quizzes and knowledge assessments
+- Configurable passing scores and feedback
+- Learning progress tracking
+- Resume learning from the last saved position
+- Learning notifications
+
+### Admin & Content Editor Dashboard
+
+- Create, edit, and delete learning units
+- Interactive learning content generator
+- Learning stage creation and management
+- Rich text editing using Quill.js
+- Image and document uploads
+- Dynamic slide creation and management
+- Drag-and-drop content organization
+- Interactive quiz and question builder
+- Multiple-choice and true/false questions
+- Configurable passing scores
+- Customized success and failure feedback
+- Draft, preview, and publishing workflows
+- User and role management
+
+### Authentication & Authorization
+
+- JWT-based authentication
+- Google OAuth 2.0 sign-in
+- Email and password authentication
+- User registration
+- Email verification
+- Password recovery and reset
+- Role-based access control (Admin and User)
+- Password hashing
+- Token blacklisting
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Framework | .NET 10 |
+| Programming Languages | C#, JavaScript, SQL |
+| Frontend | Blazor WebAssembly, HTML5, CSS3 |
+| UI Framework | Bootstrap |
+| Backend | ASP.NET Core Web API |
+| API Architecture | REST API |
+| Database | SQLite |
+| Data Access | Dapper, Microsoft.Data.Sqlite |
+| Authentication | JWT, Google OAuth 2.0 |
+| Authorization | Role-Based Access Control |
+| Rich Text Editor | Quill.js |
+| Image Processing | SixLabors.ImageSharp |
+| Database Management | Valentina Studio |
+| Deployment | IIS |
+
+## 🏗️ System Architecture
+
+The application follows a client-server architecture with shared data models and a relational database.
+
+```text
+┌──────────────────────────────┐
+│    Blazor WebAssembly        │
+│    Employee / Admin UI       │
+└──────────────┬───────────────┘
+               │
+            REST API
+               │
+┌──────────────▼───────────────┐
+│    ASP.NET Core Web API      │
+│    Controllers & Logic       │
+│    JWT & Authorization       │
+└──────────────┬───────────────┘
+               │
+        Dapper / SQL
+               │
+┌──────────────▼───────────────┐
+│       SQLite Database        │
+│       Relational Data        │
+└──────────────────────────────┘
+```
+
+### Client
+
+Responsible for the employee and administrator interfaces, interactive learning experiences, content editing, UI components, and API communication.
+
+### Server
+
+Responsible for REST API endpoints, authentication, authorization, business logic, database operations, email services, and file management.
+
+### Shared
+
+Contains shared Data Transfer Objects (DTOs), authentication models, role definitions, and data contracts used by both the client and server.
+
+## 📁 Project Structure
+
+```text
+KotarRishon-LMS/
+│
+├── Client/
+│   ├── AuthPages/
+│   ├── ClientHelpers/
+│   ├── Pages/
+│   ├── Shared/
+│   └── wwwroot/
+│
+├── Server/
+│   ├── AuthHelpers/
+│   ├── Controllers/
+│   ├── Data/
+│   ├── Pages/
+│   ├── Properties/
+│   ├── wwwroot/
+│   ├── KotarRishonDB.db
+│   ├── appsettings.json
+│   └── Program.cs
+│
+├── Shared/
+│   └── AuthSharedModels/
+│
+├── Database/
+│   └── database-schema.sql
+│
+├── AuthWithAdmin.sln
+├── global.json
+├── .gitignore
+└── README.md
+```
+
+## 🗄️ Database Design
+
+The system uses a relational SQLite database containing 11 application tables.
+
+| Table | Purpose |
+|---|---|
+| Users | User accounts and authentication |
+| UserRoles | User roles and permissions |
+| Stages | Onboarding and learning stages |
+| LearningUnits | Learning unit information |
+| UnitSteps | Slides and learning content |
+| Quizzes | Quiz configuration |
+| QuizQuestions | Assessment questions |
+| QuizAnswers | Question answers |
+| UserUnitProgress | Employee learning progress |
+| Notifications | System notifications |
+| BlackList | Revoked authentication tokens |
+
+The database implements relational data structures, primary keys, foreign keys, and CRUD operations using Dapper.
+
+The repository includes:
+
+- [SQLite Database](Server/KotarRishonDB.db)
+- [SQL Database Schema](Database/database-schema.sql)
+
+The database files are intended to demonstrate the system's database structure without exposing personal user records.
+
+## 🔌 REST API
+
+The backend is organized into dedicated API controllers responsible for different application modules.
+
+| Controller | Responsibility |
+|---|---|
+| UsersController | Authentication and user accounts |
+| AdminController | User and role administration |
+| EditorController | Learning units, stages, slides, and quizzes |
+| LearningController | Learning content, progress, and notifications |
+| MediaController | Image and document management |
+
+## 🧪 User Evaluation
+
+The platform was evaluated with six representatives of the client organization:
+
+- Three employees
+- Three content editors
+
+The evaluation focused on usability, navigation, learning clarity, content creation, and the overall user experience.
+
+Participant feedback was used to refine and improve the final product.
+
+## 🔒 Configuration & Privacy
+
+This repository contains a portfolio version of the application.
+
+Production credentials, personal user records, and private organizational learning materials have been excluded from the intended portfolio version.
+
+To run the application locally, developers must configure their own:
+
+- .NET 10 SDK
+- JWT authentication settings
+- Google OAuth credentials
+- Email service credentials
+- SQLite database and initial application data
+
+The included database schema and empty SQLite database provide the foundation for local configuration.
+
+## 💻 Development Skills Demonstrated
+
+- Full-Stack Web Development
+- Object-Oriented Programming (OOP)
+- REST API Development
+- Relational Database Design
+- SQL and CRUD Operations
+- Authentication and Authorization
+- Client-Server Architecture
+- UI/UX Design
+- Content Management System Development
+- IIS Deployment
+- Requirements Analysis
+- User Testing and Evaluation
+- Working with a Real Client
+
+## 👨‍💻 Project Team
+
+- **Bagrati Iobidze**
+- **Noa Mazor**
+
+## 🎓 Academic Supervisors
+
+- Omri Kehana
+- Timor Yigal
+
+## 🏢 Client Organization
+
+Kotar Rishon Public Library Network – Rishon LeZion Municipal Company, Israel.
+
+## 🎓 Academic Information
+
+- **Institution:** HIT – Holon Institute of Technology
+- **Faculty:** Learning Technologies
+- **Degree:** B.A. in Learning Technologies
+- **Project Type:** Final-Year Project
+- **Year:** 2026
