@@ -20,6 +20,44 @@ The system was developed as a final-year project for the B.A. in Learning Techno
 
 The platform provides a structured and consistent learning experience for new employees while enabling administrators and content editors to independently create, manage, update, and publish interactive learning materials without programming knowledge.
 
+
+## 📸 Application Screenshots
+
+### Login & Registration
+![Login](screenshots/login.png)
+
+### Employee Learning Dashboard
+Structured learning paths, unit statuses, and progress tracking.
+
+![Employee Dashboard](screenshots/employee-dashboard.png)
+
+### Interactive Learning Unit
+Slide-based learning content and navigation.
+
+![Learning Unit](screenshots/learning-unit.png)
+
+### Knowledge Assessment
+Interactive quizzes and knowledge evaluation.
+
+![Quiz](screenshots/quiz.png)
+
+### Admin Dashboard
+Learning unit management, filtering, editing, and publishing.
+
+![Admin Dashboard](screenshots/admin-dashboard.png)
+
+### Learning Unit Generator
+Dynamic creation and management of interactive learning content.
+
+![Unit Generator](screenshots/unit-generator.png)
+
+### Quiz Builder
+Custom question creation, answer configuration, and assessment settings.
+
+![Quiz Builder](screenshots/quiz-builder.png)
+
+
+
 ## 🎯 Project Objectives
 
 - Standardize employee onboarding across library branches.
